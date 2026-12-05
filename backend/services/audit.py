@@ -6,7 +6,7 @@ import json  #turn python objects into json strings for hashing
 from django.db import transaction
 from django.utils import timezone
 
-from apps.audit.models import AuditEvent
+from apps.audit.models import AuditEvent, SecurityEvent
 
 GENESIS = "0" * 64
 
@@ -47,3 +47,17 @@ def verify_chain():
             return False, e.seq, count
         prev, expected = e.hash, expected + 1
     return True, None, count
+
+
+def head_hash() -> str:
+    last = AuditEvent.objects.order_by("-seq").first()
+    return last.hash if last else GENESIS
+
+
+def log_security_event(event_type: str, actor=None, ip_address: str | None = None, detail: dict | None = None):
+    return SecurityEvent.objects.create(
+        event_type=event_type,
+        actor_id=getattr(actor, "id", None),
+        ip_address=ip_address,
+        detail=detail or {},
+    )

@@ -69,3 +69,29 @@ class Membership(models.Model):
             models.UniqueConstraint(fields=["group", "slot"], name="unique_slot_per_group",
                                     condition=models.Q(slot__isnull=False)),
         ]
+
+
+class Guarantor(models.Model):
+    """Nominated guarantor who replaces holdback and covers defaults up to max_liability."""
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        ACCEPTED = "accepted"
+        REJECTED = "rejected"
+        REVOKED = "revoked"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="guarantors")
+    guaranteed_membership = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="guarantors")
+    guarantor_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="guarantees")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    max_liability = models.DecimalField(max_digits=12, decimal_places=2)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["guaranteed_membership", "guarantor_user"],
+                name="unique_guarantor_per_membership",
+            ),
+        ]
