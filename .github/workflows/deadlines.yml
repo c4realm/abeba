@@ -4,4 +4,4 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -X POST "${{ secrets.API_URL }}/api/internal/run-deadlines/" -H "X-Cron-Token: ${{ secrets.CRON_TOKEN }}" --max-time 90 --retry 3
+      - run: curl -fsS -X POST "${{ secrets.API_URL }}/api/v1/internal/run-deadlines/" -H "X-Cron-Token: ${{ secrets.CRON_TOKEN }}" --max-time 90 --retry 3

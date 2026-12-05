@@ -1,12 +1,8 @@
 """Pure penalty-ladder logic (Charter 6.6). No database access: easy to test at every boundary."""
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
-from .payout import q
-from .rules import D
-
-ADDIS = ZoneInfo("Africa/Addis_Ababa")
+from .rules import ADDIS, D, q
 
 
 def deadline_at(due: date, extension_days: int = 0) -> datetime:

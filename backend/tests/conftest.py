@@ -1,10 +1,18 @@
 from datetime import date
 
 import pytest
+from django.core.cache import cache
 
 from apps.accounts.models import User
 from apps.cycles.models import Cycle, Obligation
 from apps.groups.models import Group, Membership
+
+
+@pytest.fixture(autouse=True)
+def clear_throttle_cache():
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture

@@ -1,5 +1,9 @@
 """Charter defaults. A group's latest GroupTerms.terms_json overrides these keys."""
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from zoneinfo import ZoneInfo
+
+ADDIS = ZoneInfo("Africa/Addis_Ababa")
+CENT = Decimal("0.01")
 
 DEFAULT_RULES = {
     "grace_days": 2,
@@ -12,6 +16,15 @@ DEFAULT_RULES = {
 }
 
 
+class RuleViolation(Exception):
+    """A business rule said no. `code` lets the view pick the right HTTP status."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 def get_rules(group) -> dict:
     rules = dict(DEFAULT_RULES)
     terms = group.terms.order_by("-version").first()
@@ -22,3 +35,7 @@ def get_rules(group) -> dict:
 
 def D(value) -> Decimal:
     return Decimal(str(value))
+
+
+def q(x) -> Decimal:
+    return D(x).quantize(CENT, rounding=ROUND_HALF_UP)
