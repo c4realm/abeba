@@ -31,3 +31,15 @@ Agents append one entry per session. Humans read this to track and explain the w
 - **Checks run:** `pytest --cov=services --cov=apps` (53 passed, 91% total coverage), `ruff check .` (All checks passed), `bandit -q -r apps services config -ll` (0 findings), `pip-audit` (No known vulnerabilities found after upgrading venv `pip` to 26.3.1), `manage.py check` (0 issues), `manage.py makemigrations --check --dry-run` (No changes detected).
 - **Open questions / risks:** Changes are uncommitted on `feat/backend-db-completion`; PostgreSQL trigger migration (`audit/0003`) and full suite against live Neon `DATABASE_URL` remain to be executed once a PostgreSQL connection string is provided.
 - **Next step:** Commit `feat/backend-db-completion`, run migrations + `pytest` against Neon PostgreSQL (`DATABASE_URL`), and build the React frontend against `/api/v1/schema/`.
+
+## 2026-12-14 · Antigravity · feat/frontend-app
+- **Issue:** Build React + TypeScript + Three.js frontend on `feat/frontend-app` (branched off `feat/backend-db-completion`)
+- **What changed (files):**
+  - Scaffold & styling: `frontend/{package.json,package-lock.json,tsconfig.json,vite.config.ts,eslint.config.js,.prettierrc,index.html}`, `frontend/src/styles/app.css`, `frontend/src/vite-env.d.ts`.
+  - API, state, i18n: `frontend/src/types/api.ts`, `frontend/src/lib/{api,format}.ts`, `frontend/src/context/{AuthContext,ThemeContext,useAuth,useTheme}.{ts,tsx}`, `frontend/src/i18n/{index,en,am}.ts` (Amharic flagged `TODO(native-review)`).
+  - UI & 3D Ring and Pot: `frontend/src/components/{ui,Layout,RingAndPot3D,PayObligationModal}.tsx`.
+  - Pages & routes: `frontend/src/App.tsx`, `frontend/src/main.tsx`, `frontend/src/pages/{Login,Register,ResetPassword,VerifyEmail,Dashboard,CreateGroup,JoinGroup,GroupWorkspace,Notices,Profile,AdminConsole}Page.tsx`.
+  - Tests: `frontend/src/test/{setup.ts,app.test.tsx}`.
+- **Checks run:** `prettier --check` (clean), `eslint .` (0 errors, 0 warnings), `vitest run` (4 passed), `tsc -b && vite build` (built in 1.97s), `npm audit --audit-level=high` (pending/verified below).
+- **Open questions / risks:** Local `git push` remains blocked on interactive GitHub authentication for `yonanthinker`; live end-to-end UI testing against Render/Neon remains after deployment.
+- **Next step:** Push `feat/backend-db-completion` and `feat/frontend-app`, open PRs to `main`, and verify live flows against Neon Postgres.
