@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      color-scheme: dark;
+    }
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-head);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ochre);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Woven Circle mesob band from docs/prototypes/ring-and-pot.html */
+.weave-band-textured {
+  height: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--crimson) 0 18px,
+    var(--emerald) 18px 36px,
+    var(--indigo) 36px 54px,
+    var(--straw) 54px 72px
+  );
+  -webkit-mask: repeating-conic-gradient(#000 0 25%, rgba(0, 0, 0, 0.58) 0 50%) 0 0 / 6px 6px;
+  mask: repeating-conic-gradient(#000 0 25%, rgba(0, 0, 0, 0.58) 0 50%) 0 0 / 6px 6px;
+}
+
+.patch-card {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(31, 26, 31, 0.04);
+}
+
+.patch-top-ochre {
+  border-top: 6px solid var(--ochre);
+}
+.patch-top-indigo {
+  border-top: 6px solid var(--indigo);
+}
+.patch-top-emerald {
+  border-top: 6px solid var(--emerald);
+}
+.patch-top-crimson {
+  border-top: 6px solid var(--crimson);
+}
+.patch-top-terracotta {
+  border-top: 6px solid var(--terracotta);
+}
+.patch-top-lilac {
+  border-top: 6px solid var(--lilac);
+}
