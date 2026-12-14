@@ -7,10 +7,11 @@ from django.db import transaction
 
 from apps.accounts.models import User
 from apps.core.clock import get_now
-from apps.cycles.models import Obligation
+from apps.cycles.models import Notice, Obligation
 from apps.groups.models import Group, Membership
 from apps.money.models import LedgerEntry, Payment, ShortfallCover
-from services import audit, ledger, tiers
+from services import accounts as account_service
+from services import audit, cycles, ledger, tiers
 from services.groups import RuleViolation
 from services.payout import q
 from services.rules import D, get_rules
@@ -23,6 +24,17 @@ PAYABLE_STATUSES = (
     Obligation.Status.DEFAULTED,
 )
 ON_TIME_STATUSES = (Obligation.Status.SCHEDULED, Obligation.Status.DUE, Obligation.Status.LATE)
+
+
+def _is_obligation_payable(obligation: Obligation) -> bool:
+    if obligation.status in PAYABLE_STATUSES:
+        return True
+    return (
+        obligation.status == Obligation.Status.COVERED
+        and ShortfallCover.objects.filter(
+            obligation=obligation, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
+        ).exists()
+    )
 
 
 def _confirm_obligation_payment(obligation: Obligation, payment: Payment, now) -> None:
@@ -69,17 +81,7 @@ def _confirm_obligation_payment(obligation: Obligation, payment: Payment, now) -
                 )
 
     user = User.objects.select_for_update().get(pk=membership.user_id)
-    if user.standing == User.Standing.RESTRICTED:
-        still_defaulted = Obligation.objects.filter(
-            membership__user=user, status=Obligation.Status.DEFAULTED
-        ).exists()
-        still_claimed = ShortfallCover.objects.filter(
-            membership__user=user, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
-        ).exists()
-        if not still_defaulted and not still_claimed:
-            user.standing = User.Standing.GOOD
-            user.save(update_fields=["standing"])
-            audit.append_event("user.standing_restored", {"user": str(user.id)}, actor=user, group=group)
+    account_service.restore_standing_if_clear(user, group=group)
 
     audit.append_event(
         "payment.confirmed",
@@ -124,13 +126,7 @@ def pay_obligation(
     if group.status != Group.Status.ACTIVE:
         raise RuleViolation("state", "Payments are only accepted for active groups.")
 
-    has_open_claim = (
-        obligation.status == Obligation.Status.COVERED
-        and ShortfallCover.objects.filter(
-            obligation=obligation, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
-        ).exists()
-    )
-    if obligation.status not in PAYABLE_STATUSES and not has_open_claim:
+    if not _is_obligation_payable(obligation):
         raise RuleViolation("state", "This obligation is already settled.")
 
     now = get_now()
@@ -222,10 +218,12 @@ def acknowledge_cash_payment(actor: User, payment_id, approve: bool = True) -> P
 
     if payment.status != Payment.Status.PENDING_ACK:
         raise RuleViolation("state", "Payment is not awaiting acknowledgement.")
-    if payment.obligation.status not in PAYABLE_STATUSES:
+    if not _is_obligation_payable(payment.obligation):
         raise RuleViolation("state", "Obligation is already settled.")
 
     now = get_now()
+    if approve and payment.ack_deadline_at and now > payment.ack_deadline_at:
+        raise RuleViolation("expired", "Cash acknowledgement window (48h) has expired.")
     payment.confirmed_by = actor
     payment.confirmed_at = now
     if approve:
@@ -242,3 +240,40 @@ def acknowledge_cash_payment(actor: User, payment_id, approve: bool = True) -> P
             group=group,
         )
     return payment
+
+
+@transaction.atomic
+def expire_stale_cash_payments(now=None) -> int:
+    """Reject cash payments whose 48h acknowledgement deadline has elapsed."""
+    now = now or get_now()
+    qs = (
+        Payment.objects.select_for_update()
+        .select_related("group", "obligation__cycle", "membership__user")
+        .filter(
+            method=Payment.Method.CASH,
+            status=Payment.Status.PENDING_ACK,
+            ack_deadline_at__lte=now,
+        )
+    )
+    count = 0
+    for p in qs:
+        p.status = Payment.Status.REJECTED
+        p.confirmed_at = now
+        p.save(update_fields=["status", "confirmed_at"])
+        audit.append_event(
+            "payment.cash_expired",
+            {"payment": str(p.id), "obligation": str(p.obligation_id)},
+            group=p.group,
+        )
+        cycles.emit_notice(
+            p.membership.user,
+            p.group,
+            p.obligation,
+            Notice.Kind.CASH_EXPIRED,
+            f"Cash payment expired: {p.group.name} cycle {p.obligation.cycle.number}",
+            "Your cash payment was not acknowledged within 48 hours and has been marked rejected. Please resubmit.",
+            f"cash_exp:{p.id}",
+            send_email=True,
+        )
+        count += 1
+    return count

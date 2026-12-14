@@ -125,3 +125,24 @@ def verify_student_record(user: User, student_id: str) -> StudentRegistry:
     if taken:
         raise AccountRuleError("student_taken", "This student ID is already linked to another account.")
     return reg
+
+
+def restore_standing_if_clear(user: User, group=None) -> bool:
+    """Restore a restricted user's standing to GOOD once all defaults and open payout claims are settled."""
+    from apps.cycles.models import Obligation
+    from apps.money.models import ShortfallCover
+
+    if user.standing != User.Standing.RESTRICTED:
+        return False
+    still_defaulted = Obligation.objects.filter(
+        membership__user=user, status=Obligation.Status.DEFAULTED
+    ).exists()
+    still_claimed = ShortfallCover.objects.filter(
+        membership__user=user, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
+    ).exists()
+    if still_defaulted or still_claimed:
+        return False
+    user.standing = User.Standing.GOOD
+    user.save(update_fields=["standing"])
+    audit.append_event("user.standing_restored", {"user": str(user.id)}, actor=user, group=group)
+    return True

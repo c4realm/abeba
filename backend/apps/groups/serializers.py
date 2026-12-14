@@ -15,6 +15,9 @@ class GroupCreateSerializer(serializers.Serializer):
         max_digits=12, decimal_places=2, min_value=Decimal("50"), max_value=Decimal("100000")
     )
     frequency = serializers.ChoiceField(choices=["weekly", "biweekly", "monthly"])
+    payout_model = serializers.ChoiceField(
+        choices=Group.PayoutModel.values, required=False, default=Group.PayoutModel.ROTATIONAL
+    )
     student_only = serializers.BooleanField(required=False, default=False)
 
 
@@ -28,7 +31,7 @@ class GroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = Group
         fields = [
-            "id", "name", "member_count", "contribution", "frequency", "payout_model", "status",
+            "id", "name", "member_count", "contribution", "frequency", "payout_model", "lottery_seed", "status",
             "student_only", "start_date", "organizer", "is_organizer", "invite_code", "terms_hash", "created_at",
         ]
         read_only_fields = fields

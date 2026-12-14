@@ -55,6 +55,7 @@ class Notice(models.Model):
         DEFAULT_NOTICE = "default_notice"
         DEFAULTED = "defaulted"
         GUARANTOR_CLAIM = "guarantor_claim"
+        CASH_EXPIRED = "cash_expired"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notices")
