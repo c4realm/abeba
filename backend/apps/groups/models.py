@@ -18,13 +18,17 @@ class Group(models.Model):
         COMPLETED = "completed"
         DISSOLVED = "dissolved"
 
+    class PayoutModel(models.TextChoices):
+        ROTATIONAL = "rotational"
+        LOTTERY = "lottery"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organizer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="organized_groups")
     name = models.CharField(max_length=80)
     member_count = models.PositiveSmallIntegerField()  # N
     contribution = models.DecimalField(max_digits=12, decimal_places=2)  # C, in ETB
     frequency = models.CharField(max_length=10, default="monthly")  # weekly | biweekly | monthly
-    payout_model = models.CharField(max_length=12, default="rotational")  # rotational | lottery
+    payout_model = models.CharField(max_length=12, choices=PayoutModel.choices, default=PayoutModel.ROTATIONAL)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     invite_code = models.CharField(max_length=16, unique=True, default=new_invite_code)
     student_only = models.BooleanField(default=False)

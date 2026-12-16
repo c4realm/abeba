@@ -20,3 +20,34 @@ Agents append one entry per session. Humans read this to track and explain the w
 - **Checks run:** `ruff check .` (passed), `pytest -v` (50 passed), `bandit -q -r apps services config -ll` (0 findings), `pip-audit` (no known vulnerabilities), `manage.py check` (0 issues), `manage.py makemigrations --check --dry-run` (no changes detected), `manage.py migrate` (all applied). Note: `./scripts/check.sh` fails locally on `pip-audit -r` due to missing OS `python3.12-venv` (`ensurepip`) and `gitleaks` not installed; running `pip-audit` directly inside `backend/.venv` passes.
 - **Open questions / risks:** Test `SECRET_KEY` fallback triggers JWT key-length warning (set >=32-byte `SECRET_KEY` in staging/prod `.env`); git user identity is not yet configured in local git config so changes are uncommitted on `feat/backend-db`; PostgreSQL DB testing against Neon remains to be verified once `DATABASE_URL` is provided.
 - **Next step:** Review diff on `feat/backend-db`, commit changes, verify against PostgreSQL (`DATABASE_URL`), and begin frontend integration.
+
+## 2026-12-14 · Antigravity · feat/backend-db-completion
+- **Issue:** Complete backend & database layer on `feat/backend-db-completion`
+- **What changed (files):**
+  - Lottery payout model: `backend/apps/groups/models.py` (`Group.PayoutModel`), `migrations/0003_alter_group_payout_model.py`, `backend/apps/groups/serializers.py` (`payout_model`, `lottery_seed`), `backend/services/groups.py` (`_lottery_shuffle` via SHA-256 Fisher-Yates, deferred slot assignment until `lock_group`, `group.lottery_drawn` audit event).
+  - Cash 48h expiry & shared helpers: `backend/apps/cycles/models.py` (`Notice.Kind.CASH_EXPIRED`), `migrations/0003_alter_notice_kind.py`, `backend/services/cycles.py` (`emit_notice`), `backend/services/payments.py` (`_is_obligation_payable`, 48h expiry check in `acknowledge_cash_payment`, `expire_stale_cash_payments`), `backend/services/deadlines.py` (sweeps expired cash payments), `backend/services/accounts.py` (`restore_standing_if_clear`), `backend/services/payout.py` (`_apply_recipient_setoffs`).
+  - DB immutability, admin read APIs, OpenAPI schema & seed commands: `backend/apps/audit/migrations/0003_append_only_triggers.py` (PostgreSQL `BEFORE UPDATE OR DELETE` triggers on `money_ledgerentry`, `audit_auditevent`, `audit_securityevent`), `backend/services/audit.py` (`matches_anchor`), `backend/apps/core/{views,urls}.py` (admin list endpoints for disputes/groups/users/security-events/student-registry, `expected_head` anchor verify, `OpenAPISchema`), `backend/config/urls.py` (`/api/v1/schema/`), `backend/apps/core/management/commands/{seed_demo,seed_students}.py`.
+  - Tests & docs: `backend/tests/test_groups_api.py`, `backend/tests/test_backend_completion.py`, `docs/DECISIONS.md`.
+- **Checks run:** `pytest --cov=services --cov=apps` (53 passed, 91% total coverage), `ruff check .` (All checks passed), `bandit -q -r apps services config -ll` (0 findings), `pip-audit` (No known vulnerabilities found after upgrading venv `pip` to 26.3.1), `manage.py check` (0 issues), `manage.py makemigrations --check --dry-run` (No changes detected).
+- **Open questions / risks:** Changes are uncommitted on `feat/backend-db-completion`; PostgreSQL trigger migration (`audit/0003`) and full suite against live Neon `DATABASE_URL` remain to be executed once a PostgreSQL connection string is provided.
+- **Next step:** Commit `feat/backend-db-completion`, run migrations + `pytest` against Neon PostgreSQL (`DATABASE_URL`), and build the React frontend against `/api/v1/schema/`.
+
+## 2026-12-14 · Antigravity · feat/frontend-app
+- **Issue:** Build React + TypeScript + Three.js frontend on `feat/frontend-app` (branched off `feat/backend-db-completion`)
+- **What changed (files):**
+  - Scaffold & styling: `frontend/{package.json,package-lock.json,tsconfig.json,vite.config.ts,eslint.config.js,.prettierrc,index.html}`, `frontend/src/styles/app.css`, `frontend/src/vite-env.d.ts`.
+  - API, state, i18n: `frontend/src/types/api.ts`, `frontend/src/lib/{api,format}.ts`, `frontend/src/context/{AuthContext,ThemeContext,useAuth,useTheme}.{ts,tsx}`, `frontend/src/i18n/{index,en,am}.ts` (Amharic flagged `TODO(native-review)`).
+  - UI & 3D Ring and Pot: `frontend/src/components/{ui,Layout,RingAndPot3D,PayObligationModal}.tsx`.
+  - Pages & routes: `frontend/src/App.tsx`, `frontend/src/main.tsx`, `frontend/src/pages/{Login,Register,ResetPassword,VerifyEmail,Dashboard,CreateGroup,JoinGroup,GroupWorkspace,Notices,Profile,AdminConsole}Page.tsx`.
+  - Tests: `frontend/src/test/{setup.ts,app.test.tsx}`.
+- **Checks run:** `prettier --check` (clean), `eslint .` (0 errors, 0 warnings), `vitest run` (4 passed), `tsc -b && vite build` (built in 1.97s), `npm audit --audit-level=high` (pending/verified below).
+- **Open questions / risks:** Local `git push` remains blocked on interactive GitHub authentication for `yonanthinker`; live end-to-end UI testing against Render/Neon remains after deployment.
+- **Next step:** Push `feat/backend-db-completion` and `feat/frontend-app`, open PRs to `main`, and verify live flows against Neon Postgres.
+
+## 2026-12-14 · Antigravity · feat/frontend-app (Docs Sync)
+- **Issue:** Highlight changes and synchronize Senior Project Documentation (Chapters 1 & 2) with implemented backend and frontend
+- **What changed (files):**
+  - Added `docs/SENIOR_PROJECT_DOCUMENTATION_UPDATED.pdf` (15-page change-highlighted revision synchronizing `Digital_Equb_Chapters_1_2_v4.pdf` with `docs/CHARTER.md`, `docs/DECISIONS.md`, Django/PostgreSQL models, and the React+TS+Three.js Woven Circle frontend, preserving team/academic structure and visibly tagging `[UPDATED]`, `[ADDED]`, `[REPLACED]`, and `[REMAINING]` items).
+- **Checks run:** Verified generated PDF layout, Amharic rendering (`አበባ`), highlight badges, SVG sequence/state diagrams, and page breaks via `read_file`.
+- **Open questions / risks:** Remaining pre-defense tasks explicitly marked `[PENDING]` inside the PDF: Neon PostgreSQL live migration verification, Render/Vercel deployment, 50-user load test, usability test, and native Amharic review.
+- **Next step:** Commit and push `docs/SENIOR_PROJECT_DOCUMENTATION_UPDATED.pdf` and `docs/AGENT_LOG.md` to `origin/feat/frontend-app`.

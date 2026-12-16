@@ -46,10 +46,17 @@ def test_create_group_happy_path(organizer):
 
 def test_client_cannot_set_protected_fields(organizer):
     other = make_user("+251911000102")
-    body = {**GOOD, "organizer": str(other.id), "status": "active", "invite_code": "HACKED", "payout_model": "lottery"}
+    body = {
+        **GOOD,
+        "organizer": str(other.id),
+        "status": "active",
+        "invite_code": "HACKED",
+        "lottery_seed": "HACKED",
+        "start_date": "2099-01-01",
+    }
     r = client_for(organizer).post(URL, body, format="json")
     group = Group.objects.get(pk=r.data["id"])
-    assert (group.organizer, group.status, group.payout_model) == (organizer, "draft", "rotational")
+    assert (group.organizer, group.status, group.lottery_seed, group.start_date) == (organizer, "draft", "", None)
     assert group.invite_code != "HACKED"
 
 

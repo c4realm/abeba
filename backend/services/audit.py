@@ -1,7 +1,8 @@
 # those are imports for security + time + database handling
 
-import hashlib  #secure hash for audit log and digital fingerprint
-import json  #turn python objects into json strings for hashing
+import hashlib  # secure hash for audit log and digital fingerprint
+import hmac
+import json  # turn python objects into json strings for hashing
 
 from django.db import transaction
 from django.utils import timezone
@@ -52,6 +53,11 @@ def verify_chain():
 def head_hash() -> str:
     last = AuditEvent.objects.order_by("-seq").first()
     return last.hash if last else GENESIS
+
+
+def matches_anchor(expected_head: str) -> bool:
+    """Constant-time check against an externally anchored audit chain head hash."""
+    return hmac.compare_digest(head_hash().lower(), expected_head.strip().lower())
 
 
 def log_security_event(event_type: str, actor=None, ip_address: str | None = None, detail: dict | None = None):

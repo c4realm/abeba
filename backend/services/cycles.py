@@ -1,4 +1,6 @@
 """Disputes, hardship extensions, notices, and admin governance actions."""
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 
 from apps.accounts.models import User
@@ -11,6 +13,32 @@ from services.rules import RuleViolation
 DISPUTABLE_STATUSES = (Obligation.Status.DUE, Obligation.Status.LATE, Obligation.Status.CURE)
 EXTENDABLE_STATUSES = (Obligation.Status.SCHEDULED, Obligation.Status.DUE, Obligation.Status.LATE)
 MAX_EXTENSION_DAYS = 3
+
+
+def emit_notice(
+    user, group, obligation, kind: str, title: str, body: str, dedup_key: str, send_email: bool = False
+) -> bool:
+    """Create an idempotent in-app Notice and optionally email verified users."""
+    if Notice.objects.filter(dedup_key=dedup_key).exists():
+        return False
+    Notice.objects.create(
+        user=user,
+        group=group,
+        obligation=obligation,
+        kind=kind,
+        title=title,
+        body=body,
+        dedup_key=dedup_key,
+    )
+    if send_email and user.email and user.email_verified_at is not None:
+        send_mail(
+            subject=title,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=True,
+        )
+    return True
 
 
 @transaction.atomic

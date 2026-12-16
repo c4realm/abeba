@@ -10,6 +10,7 @@ from apps.core.clock import get_now
 from apps.cycles.models import Cycle, Obligation
 from apps.groups.models import Group, Guarantor, Membership
 from apps.money.models import LedgerEntry, Payout, ShortfallCover
+from services import accounts as account_service
 from services import audit, ledger
 
 from .rules import CENT, D, RuleViolation, get_rules, q
@@ -165,6 +166,34 @@ def _distribute_late_bonuses(group: Group, now) -> None:
         )
 
 
+def _apply_recipient_setoffs(group: Group, recipient: Membership, available: Decimal, now) -> Decimal:
+    """Settle the recipient's open payout claims and defaulted obligations against their payout."""
+    setoff = Decimal("0.00")
+    open_claims = list(
+        ShortfallCover.objects.select_for_update()
+        .filter(group=group, membership=recipient, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True)
+        .order_by("created_at", "id")
+    )
+    for claim in open_claims:
+        if available - setoff >= claim.amount:
+            setoff = q(setoff + claim.amount)
+            claim.settled_at = now
+            claim.save(update_fields=["settled_at"])
+
+    own_defaults = list(
+        Obligation.objects.select_for_update()
+        .filter(cycle__group=group, membership=recipient, status=Obligation.Status.DEFAULTED)
+        .order_by("cycle__number")
+    )
+    for ob in own_defaults:
+        if available - setoff >= ob.amount:
+            setoff = q(setoff + ob.amount)
+            ob.status = Obligation.Status.PAID
+            ob.paid_at = now
+            ob.save(update_fields=["status", "paid_at"])
+    return setoff
+
+
 @transaction.atomic
 def close_cycle(cycle_id, actor: User | None = None, allow_payout_claim: bool = True) -> Payout:
     cycle = Cycle.objects.select_for_update().select_related("group", "recipient__user").filter(pk=cycle_id).first()
@@ -205,31 +234,7 @@ def close_cycle(cycle_id, actor: User | None = None, allow_payout_claim: bool = 
     )
     now = get_now()
     available = q(breakdown.gross - breakdown.premium - breakdown.holdback)
-
-    # Set-off against own future payout: settle any open payout claims or own defaulted obligations.
-    setoff = Decimal("0.00")
-    open_claims = list(
-        ShortfallCover.objects.select_for_update()
-        .filter(group=group, membership=recipient, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True)
-        .order_by("created_at", "id")
-    )
-    for claim in open_claims:
-        if available - setoff >= claim.amount:
-            setoff = q(setoff + claim.amount)
-            claim.settled_at = now
-            claim.save(update_fields=["settled_at"])
-
-    own_defaults = list(
-        Obligation.objects.select_for_update()
-        .filter(cycle__group=group, membership=recipient, status=Obligation.Status.DEFAULTED)
-        .order_by("cycle__number")
-    )
-    for ob in own_defaults:
-        if available - setoff >= ob.amount:
-            setoff = q(setoff + ob.amount)
-            ob.status = Obligation.Status.PAID
-            ob.paid_at = now
-            ob.save(update_fields=["status", "paid_at"])
+    setoff = _apply_recipient_setoffs(group, recipient, available, now)
 
     net = q(available - setoff)
     payout = Payout.objects.create(
@@ -266,16 +271,7 @@ def close_cycle(cycle_id, actor: User | None = None, allow_payout_claim: bool = 
         )
 
     rec_user = User.objects.select_for_update().get(pk=recipient.user_id)
-    if rec_user.standing == User.Standing.RESTRICTED and setoff > Decimal("0.00"):
-        still_defaulted = Obligation.objects.filter(
-            membership__user=rec_user, status=Obligation.Status.DEFAULTED
-        ).exists()
-        still_claimed = ShortfallCover.objects.filter(
-            membership__user=rec_user, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
-        ).exists()
-        if not still_defaulted and not still_claimed:
-            rec_user.standing = User.Standing.GOOD
-            rec_user.save(update_fields=["standing"])
+    account_service.restore_standing_if_clear(rec_user, group=group)
 
     cycle.status = Cycle.Status.CLOSED
     cycle.save(update_fields=["status"])

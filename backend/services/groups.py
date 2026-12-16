@@ -1,6 +1,7 @@
 """Group rules (Charter 6.1 and 6.2). Views call these functions; the rules live here, not in the views."""
 import calendar
 import hashlib
+import secrets
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -64,10 +65,31 @@ def _require_eligible_participant(user: User, group: Group, student_id: str | No
             user.save(update_fields=["student_id"])
 
 
+def _lottery_shuffle(items: list[int], seed: str) -> list[int]:
+    """Deterministic Fisher-Yates shuffle keyed by SHA-256(seed, index) for auditable lottery replay."""
+    pool = list(items)
+    for i in range(len(pool) - 1, 0, -1):
+        digest = hashlib.sha256(f"{seed}:{i}".encode()).digest()
+        j = int.from_bytes(digest[:8], "big") % (i + 1)
+        pool[i], pool[j] = pool[j], pool[i]
+    return pool
+
+
 @transaction.atomic
-def create_group(organizer, name, member_count, contribution, frequency, student_only: bool = False) -> Group:
+def create_group(
+    organizer,
+    name,
+    member_count,
+    contribution,
+    frequency,
+    student_only: bool = False,
+    payout_model: str = Group.PayoutModel.ROTATIONAL,
+) -> Group:
     # Lock the organizer's row so two simultaneous requests cannot both slip past the group limit.
     organizer = User.objects.select_for_update().get(pk=organizer.pk)
+
+    if payout_model not in Group.PayoutModel.values:
+        raise RuleViolation("invalid_payout_model", "Unsupported payout model.")
 
     if organizer.standing != User.Standing.GOOD:
         raise RuleViolation("restricted", "Your account is restricted and cannot organize groups.")
@@ -87,6 +109,7 @@ def create_group(organizer, name, member_count, contribution, frequency, student
         member_count=member_count,
         contribution=contribution,
         frequency=frequency,
+        payout_model=payout_model,
         student_only=student_only,
     )
     terms = {
@@ -199,7 +222,7 @@ def approve_member(
         membership.slot = slot
         membership.tier = tiers.tier_for_slot(slot, group.member_count)
     else:
-        desired_tier = tier or membership.tier_request
+        desired_tier = tier or ("" if group.payout_model == Group.PayoutModel.LOTTERY else membership.tier_request)
         if desired_tier:
             assigned = tiers.assign_slot(taken, desired_tier, group.member_count)
             if assigned is None and tier:
@@ -304,8 +327,26 @@ def lock_group(group: Group, actor: User) -> Group:
             raise RuleViolation("terms_unaccepted", "Every approved member must accept the current terms before lock.")
 
     taken = {m.slot for m in approved if m.slot is not None}
-    for m in approved:
-        if m.slot is None:
+    unassigned = [m for m in approved if m.slot is None]
+
+    if group.payout_model == Group.PayoutModel.LOTTERY and not group.lottery_seed:
+        group.lottery_seed = secrets.token_hex(16)
+        remaining_slots = [s for s in range(1, group.member_count + 1) if s not in taken]
+        drawn = _lottery_shuffle(remaining_slots, group.lottery_seed)
+        assignments = {}
+        for m, slot in zip(unassigned, drawn, strict=True):
+            m.slot = slot
+            m.tier = tiers.tier_for_slot(slot, group.member_count)
+            m.save(update_fields=["slot", "tier"])
+            assignments[str(m.id)] = slot
+        audit.append_event(
+            "group.lottery_drawn",
+            {"group": str(group.id), "lottery_seed": group.lottery_seed, "assignments": assignments},
+            actor=actor,
+            group=group,
+        )
+    else:
+        for m in unassigned:
             slot = None
             if m.tier_request in ("early", "middle", "late"):
                 slot = tiers.assign_slot(taken, m.tier_request, group.member_count)
@@ -315,16 +356,22 @@ def lock_group(group: Group, actor: User) -> Group:
             m.slot = slot
             m.tier = tiers.tier_for_slot(slot, group.member_count)
             m.save(update_fields=["slot", "tier"])
-        elif not m.tier:
+
+    for m in approved:
+        if not m.tier and m.slot is not None:
             m.tier = tiers.tier_for_slot(m.slot, group.member_count)
             m.save(update_fields=["tier"])
 
     terms.frozen_at = get_now()
     terms.save(update_fields=["frozen_at"])
     group.status = Group.Status.LOCKED
-    group.save(update_fields=["status"])
-    audit.append_event("group.locked", {"group": str(group.id), "terms_hash": terms.terms_hash},
-                       actor=actor, group=group)
+    group.save(update_fields=["status", "lottery_seed"])
+    audit.append_event(
+        "group.locked",
+        {"group": str(group.id), "terms_hash": terms.terms_hash, "lottery_seed": group.lottery_seed},
+        actor=actor,
+        group=group,
+    )
     return group
 
 

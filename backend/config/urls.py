@@ -1,6 +1,9 @@
 from django.urls import include, path
 
+from apps.core.views import OpenAPISchema
+
 urlpatterns = [
+    path('api/v1/schema/', OpenAPISchema.as_view(), name='openapi-schema'),
     path('api/v1/', include('apps.core.urls')),
     path('api/v1/auth/', include('apps.accounts.urls')),
     path('api/v1/groups/', include('apps.groups.urls')),
