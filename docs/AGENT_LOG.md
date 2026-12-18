@@ -51,3 +51,15 @@ Agents append one entry per session. Humans read this to track and explain the w
 - **Checks run:** Verified generated PDF layout, Amharic rendering (`አበባ`), highlight badges, SVG sequence/state diagrams, and page breaks via `read_file`.
 - **Open questions / risks:** Remaining pre-defense tasks explicitly marked `[PENDING]` inside the PDF: Neon PostgreSQL live migration verification, Render/Vercel deployment, 50-user load test, usability test, and native Amharic review.
 - **Next step:** Commit and push `docs/SENIOR_PROJECT_DOCUMENTATION_UPDATED.pdf` and `docs/AGENT_LOG.md` to `origin/feat/frontend-app`.
+
+## 2026-12-16 · agent · fix/seg0-baseline
+- **Issue:** Segment 0 — Baseline tooling, CI parity, and dev-only Django `/admin/`
+- **What changed (files):**
+  - `.gitignore`, `backend/.coveragerc` (`source=apps,services`, omit migrations/tests/`admin.py`/management, baseline `91.14%` -> `fail_under=90`).
+  - `backend/requirements-dev.txt` (`-r requirements.txt` + `pytest-cov`, `ruff`, `bandit`, `pip-audit`; `requirements.txt` untouched).
+  - `backend/config/{settings,urls}.py`, `backend/apps/{core,accounts,groups,cycles,money,audit}/admin.py`, `backend/tests/test_admin_dev_only.py` (dev-only `/admin/` enabled strictly when `ENVIRONMENT == "dev"`, `ReadOnlyModelAdmin` on 7 immutable models).
+  - `scripts/check.sh`, `.github/workflows/ci.yml`, `frontend/.prettierrc` (shared local/CI script on Python 3.12 + Node 22, strict tool/`node_modules` checks, `vitest`/`prettier` added, `endOfLine: auto`).
+  - `docs/DECISIONS.md`, `backend/README.md`, `docs/AGENT_LOG.md`.
+- **Checks run (result of ./scripts/check.sh):** Passed (`57 passed`, `91.32%` >= `90%` coverage; `ruff` clean; `bandit` 0 medium/high; `pip-audit` 0 vulnerabilities; `manage.py check` 0 issues in dev & staging; `makemigrations --check` clean; `eslint`, `prettier`, `vitest` 4 passed, `tsc -b && vite build`, `npm audit --audit-level=high` clean; non-zero lint failure & missing-tool failure verified).
+- **Open questions / risks:** GitHub push is left for the human per repo workflow; non-blocking observations (e.g., 21-byte test `SECRET_KEY` JWT warning, `i18next` moderate advisory, unused `venv` inside fresh staging env check) documented in PR/handoff report.
+- **Next step:** Push `fix/seg0-baseline`, merge PR to `main`, drop `local config edits` stash if present, and begin Segment 1 from freshly pulled `main`.

@@ -1,13 +1,21 @@
 # Backend (Django + DRF + PostgreSQL)
 
-```
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env            # set DATABASE_URL (Neon) or leave unset to use local SQLite
+## Setup
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows Git Bash: source .venv/Scripts/activate
+pip install -r requirements-dev.txt
+cp .env.example .env             # set DATABASE_URL (Neon) or leave unset for local SQLite
 python manage.py migrate
-python manage.py createcachetable throttle_cache
-python -m pytest                # 21 tests: tiers, payout math, ladder boundaries, ledger, audit chain, API
+python manage.py createcachetable
+python manage.py createsuperuser # dev-only /admin/ user (+251[79]XXXXXXXX phone)
 python manage.py runserver
+```
+
+Run all backend and frontend quality gates from the repository root (after `npm ci` in `frontend/`):
+```bash
+./scripts/check.sh
 ```
 
 ## What exists (spec phases P0 to P3 core)

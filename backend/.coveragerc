@@ -1,0 +1,14 @@
+[run]
+source =
+    apps
+    services
+omit =
+    */migrations/*
+    tests/*
+    */tests/*
+    */admin.py
+    */management/*
+
+[report]
+show_missing = True
+fail_under = 90
