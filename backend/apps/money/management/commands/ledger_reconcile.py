@@ -37,7 +37,8 @@ class Command(BaseCommand):
             status = "OK" if res.drift == Decimal("0.00") else "DRIFT"
             self.stdout.write(
                 f"[{status}] group={res.group_id} name={group.name!r} "
-                f"pot={res.pot_balance} expected={res.expected_pot} drift={res.drift}"
+                f"pot={res.pot_balance} expected={res.expected_pot} drift={res.drift} "
+                f"uncollected_guarantor_cover={res.uncollected_guarantor_cover}"
             )
             if res.drift != Decimal("0.00"):
                 drifted += 1

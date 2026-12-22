@@ -19,6 +19,7 @@ class ReconciliationResult:
     drift: Decimal
     confirmed_payments: Decimal
     guarantor_covers: Decimal
+    uncollected_guarantor_cover: Decimal
     payouts_net: Decimal
     holdback_releases: Decimal
     late_bonuses: Decimal
@@ -26,7 +27,7 @@ class ReconciliationResult:
 
 def _audit_amount_total(group, action: str) -> Decimal:
     total = Decimal("0.00")
-    for event in AuditEvent.objects.filter(group=group, action=action).only("id", "payload"):
+    for event in AuditEvent.objects.filter(group_id=group.id, action=action).only("id", "payload"):
         if "amount" not in event.payload:
             raise ValueError(f"AuditEvent {event.id} ({action}) is missing required 'amount' field")
         total += Decimal(str(event.payload["amount"]))
@@ -96,6 +97,10 @@ def reconcile(group) -> ReconciliationResult:
     setoff are not added separately (that would double-count them). There are no dedicated
     HoldbackRelease or BonusDistribution tables yet, so those two outflows are read from the
     append-only, hash-chained AuditEvent log.
+
+    Limitation: guarantor cover is currently booked as cash in the pot immediately with no
+    separate guarantor payment collection flow, so drift == 0.00 is blind to uncollected
+    guarantor cover. Inspect `uncollected_guarantor_cover` alongside `drift`.
     """
     pot_balance = balance(group)
     confirmed_payments = Decimal(
@@ -125,6 +130,7 @@ def reconcile(group) -> ReconciliationResult:
         drift=drift,
         confirmed_payments=confirmed_payments,
         guarantor_covers=guarantor_covers,
+        uncollected_guarantor_cover=guarantor_covers,
         payouts_net=payouts_net,
         holdback_releases=holdback_releases,
         late_bonuses=late_bonuses,
