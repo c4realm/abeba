@@ -18,6 +18,14 @@ Run all backend and frontend quality gates from the repository root (after `npm 
 ./scripts/check.sh
 ```
 
+## Ops
+Verify that every group's ledger pot balance matches non-ledger source records (read-only; exits non-zero on drift):
+```bash
+python manage.py ledger_reconcile
+python manage.py ledger_reconcile --group <group-uuid>
+```
+Note: overdue fees are now booked in the ledger only when paid (not when charged). If an existing local dev database has legacy charge-time `fee` rows, delete `backend/db.sqlite3`, re-run `python manage.py migrate`, and run `python manage.py seed_demo` (and `createcachetable`) to recreate clean demo data.
+
 ## What exists (spec phases P0 to P3 core)
 - `services/` pure business logic: `tiers`, `payout` (holdback, premium; worked example = 7,100 Br), `ladder` (every deadline boundary), `ledger` (insert-only, idempotent), `audit` (hash chain + verify), `deadlines` (idempotent job).
 - `apps/` models for users, groups, terms, memberships, cycles, obligations, ledger, payouts, audit.
