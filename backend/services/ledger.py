@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from apps.audit.models import AuditEvent
 from apps.cycles.models import Obligation
@@ -59,10 +59,20 @@ def balance(group, kind=None, membership=None) -> Decimal:
 
 
 def member_holdback_balance(group, membership) -> Decimal:
-    """Remaining holdback held by the pot for this member (+holdback - release - cover)."""
-    bal = balance(group, kind=(LedgerEntry.Kind.HOLDBACK, LedgerEntry.Kind.RELEASE, LedgerEntry.Kind.COVER),
-                  membership=membership)
-    return max(Decimal("0.00"), bal)
+    """Remaining holdback held by the pot for this member.
+
+    Sign convention:
+    - HOLDBACK (+): withheld from the member's payout.
+    - RELEASE (-): returned to the member after an on-time contribution.
+    - COVER (-): holdback applied to cover the member's own defaulted obligation.
+    - COVER (+): cash cover from a guarantor (excluded here; it is not member holdback).
+    """
+    qs = LedgerEntry.objects.filter(group=group, membership=membership).filter(
+        Q(kind__in=(LedgerEntry.Kind.HOLDBACK, LedgerEntry.Kind.RELEASE))
+        | Q(kind=LedgerEntry.Kind.COVER, amount__lt=Decimal("0.00"))
+    )
+    total = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    return max(Decimal("0.00"), Decimal(total).quantize(CENT))
 
 
 def premium_pool_balance(group) -> Decimal:
