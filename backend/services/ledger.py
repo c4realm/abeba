@@ -1,11 +1,36 @@
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Sum
 
-from apps.money.models import LedgerEntry
+from apps.audit.models import AuditEvent
+from apps.cycles.models import Obligation
+from apps.money.models import LedgerEntry, Payment, Payout, ShortfallCover
 
 CENT = Decimal("0.01")
+
+
+@dataclass(frozen=True)
+class ReconciliationResult:
+    group_id: str
+    pot_balance: Decimal
+    expected_pot: Decimal
+    drift: Decimal
+    confirmed_payments: Decimal
+    guarantor_covers: Decimal
+    payouts_net: Decimal
+    holdback_releases: Decimal
+    late_bonuses: Decimal
+
+
+def _audit_amount_total(group, action: str) -> Decimal:
+    total = Decimal("0.00")
+    for event in AuditEvent.objects.filter(group=group, action=action).only("id", "payload"):
+        if "amount" not in event.payload:
+            raise ValueError(f"AuditEvent {event.id} ({action}) is missing required 'amount' field")
+        total += Decimal(str(event.payload["amount"]))
+    return total.quantize(CENT)
 
 
 @transaction.atomic
@@ -46,11 +71,70 @@ def premium_pool_balance(group) -> Decimal:
     return max(Decimal("0.00"), bal)
 
 
+def reconcile(group) -> ReconciliationResult:
+    """Reconcile the group's ledger pot balance against non-ledger source records.
+
+    Ledger terms grouped by cash flow:
+    - +CONTRIBUTION (payment) + +FEE (payment) == SUM(Payment.amount for CONFIRMED)
+    - +CONTRIBUTION (holdback cover) + -COVER (holdback cover) == 0.00 (internal reclassification)
+    - +COVER (guarantor cover) == SUM(ShortfallCover.amount for source=GUARANTOR)
+    - -PAYOUT(gross) + HOLDBACK + PREMIUM + SETOFF == -SUM(Payout.net)
+    - -RELEASE == -SUM(AuditEvent.payload['amount'] for action='holdback.released')
+    - -BONUS == -SUM(AuditEvent.payload['amount'] for action='bonus.distributed')
+
+    Payout.net already equals gross - premium - holdback - setoff, so premium, holdback, and
+    setoff are not added separately (that would double-count them). There are no dedicated
+    HoldbackRelease or BonusDistribution tables yet, so those two outflows are read from the
+    append-only, hash-chained AuditEvent log.
+    """
+    pot_balance = balance(group)
+    confirmed_payments = Decimal(
+        Payment.objects.filter(group=group, status=Payment.Status.CONFIRMED).aggregate(t=Sum("amount"))["t"]
+        or Decimal("0")
+    ).quantize(CENT)
+    guarantor_covers = Decimal(
+        ShortfallCover.objects.filter(
+            group=group, source=ShortfallCover.Source.GUARANTOR
+        ).aggregate(t=Sum("amount"))["t"]
+        or Decimal("0")
+    ).quantize(CENT)
+    payouts_net = Decimal(
+        Payout.objects.filter(cycle__group=group).aggregate(t=Sum("net"))["t"] or Decimal("0")
+    ).quantize(CENT)
+    holdback_releases = _audit_amount_total(group, "holdback.released")
+    late_bonuses = _audit_amount_total(group, "bonus.distributed")
+
+    expected_pot = (
+        confirmed_payments + guarantor_covers - payouts_net - holdback_releases - late_bonuses
+    ).quantize(CENT)
+    drift = (pot_balance - expected_pot).quantize(CENT)
+    return ReconciliationResult(
+        group_id=str(group.id),
+        pot_balance=pot_balance,
+        expected_pot=expected_pot,
+        drift=drift,
+        confirmed_payments=confirmed_payments,
+        guarantor_covers=guarantor_covers,
+        payouts_net=payouts_net,
+        holdback_releases=holdback_releases,
+        late_bonuses=late_bonuses,
+    )
+
+
 def group_ledger_summary(group, membership=None) -> dict:
+    fees_outstanding = Decimal(
+        Obligation.objects.filter(
+            cycle__group=group,
+            status__in=(Obligation.Status.CURE, Obligation.Status.DEFAULTED),
+            paid_at__isnull=True,
+        ).aggregate(t=Sum("fee_applied"))["t"]
+        or Decimal("0")
+    ).quantize(CENT)
     summary = {
         "pot_balance": str(balance(group)),
         "contributions": str(balance(group, kind=LedgerEntry.Kind.CONTRIBUTION)),
         "fees": str(balance(group, kind=LedgerEntry.Kind.FEE)),
+        "fees_outstanding": str(fees_outstanding),
         "premium_pool": str(premium_pool_balance(group)),
     }
     if membership is not None:
