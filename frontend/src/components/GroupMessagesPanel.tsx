@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flag, Megaphone, MessageSquare, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError, apiRequest } from "../lib/api";
 import { formatDateTime } from "../lib/format";
@@ -24,7 +24,14 @@ export function GroupMessagesPanel({
   const messagesQuery = useQuery({
     queryKey: ["group", groupId, "messages"],
     queryFn: () => apiRequest<GroupMessage[]>(`/api/v1/groups/${groupId}/messages/`),
+    refetchInterval: 15_000,
   });
+
+  useEffect(() => {
+    void apiRequest(`/api/v1/groups/${groupId}/messages/read/`, { method: "POST" }).then(() =>
+      queryClient.invalidateQueries({ queryKey: ["chat-unread"] }),
+    );
+  }, [groupId, queryClient]);
 
   const postMutation = useMutation({
     mutationFn: (e: FormEvent) => {

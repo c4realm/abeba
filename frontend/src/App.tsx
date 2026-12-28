@@ -30,6 +30,9 @@ const LandingPage = lazy(() =>
   import("./pages/LandingPage").then((m) => ({ default: m.LandingPage })),
 );
 const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const MessagesPage = lazy(() =>
+  import("./pages/MessagesPage").then((m) => ({ default: m.MessagesPage })),
+);
 const NoticesPage = lazy(() =>
   import("./pages/NoticesPage").then((m) => ({ default: m.NoticesPage })),
 );
@@ -105,6 +108,7 @@ export function AppRoutes() {
           <Route path="/groups/:id" element={<GroupWorkspacePage />} />
           <Route path="/join" element={<JoinGroupPage />} />
           <Route path="/notices" element={<NoticesPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route

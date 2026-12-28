@@ -51,7 +51,7 @@ export function PayObligationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pay-modal-title"
@@ -69,7 +69,7 @@ export function PayObligationModal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded border border-[var(--line)] hover:bg-[var(--ink)]/5"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--line)] hover:bg-[var(--ink)]/5"
             aria-label={t("common.close")}
           >
             <X className="h-4 w-4" />

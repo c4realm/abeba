@@ -1,4 +1,16 @@
-import { ArrowRight, BookOpen, Lock, Moon, Scale, ShieldCheck, Sun } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Lock,
+  Mic,
+  Moon,
+  Pause,
+  Play,
+  Scale,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -6,24 +18,84 @@ import { AbebaLogo, Button, WeaveBand } from "../components/ui";
 import { useTheme } from "../context/useTheme";
 import { toggleLanguage } from "../i18n";
 
+const HERO_SLIDES = [
+  {
+    src: "/assets/adey-abeba.jpg",
+    alt: "Golden Adey Abeba flowers (Bidens macroptera) blooming in Ethiopia",
+    captionEn: "Adey Abeba · A season of renewal and shared growth",
+    captionAm: "አደይ አበባ · የአዲስ ጅምር እና የጋራ ዕድገት ምልክት",
+  },
+  {
+    src: "/assets/mesob.jpg",
+    alt: "Traditional hand-woven Ethiopian mesob basket",
+    captionEn: "The woven mesob · Every member holds a trusted place",
+    captionAm: "ባህላዊ መሶብ · እያንዳንዱ አባል የራሱ የታመነ ቦታ አለው",
+  },
+  {
+    src: "/assets/equb-gathering.jpg",
+    alt: "Traditional Ethiopian community artwork gathered around a mesob",
+    captionEn: "Built on centuries of Ethiopian community trust",
+    captionAm: "በዘመናት በተገነባ የኢትዮጵያ ማህበረሰብ መተማመን ላይ የቆመ",
+  },
+  {
+    src: "/assets/community-market.jpg",
+    alt: "Ethiopian women gathered in a vibrant local market",
+    captionEn: "Simple enough for everyone, transparent for every round",
+    captionAm: "ለሁሉም ሰው ቀላል፣ በየዙሩ ግልጽ",
+  },
+  {
+    src: "/assets/heritage-smile.jpg",
+    alt: "Warm Ethiopian heritage portrait showing community joy",
+    captionEn: "Together we save, together we bloom",
+    captionAm: "አብረን እንቆጥብ፣ አብረን እናብብ",
+  },
+  {
+    src: "/assets/birr-savings.webp",
+    alt: "Hands counting Ethiopian Birr savings",
+    captionEn: "Every Birr recorded in an append-only ledger",
+    captionAm: "እያንዳንዱ ብር በማይቀየር መዝገብ ይመዘገባል",
+  },
+];
+
 export function LandingPage() {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const isAm = i18n.language === "am";
 
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [paused, setPaused] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 6500);
+    return () => window.clearInterval(id);
+  }, [paused]);
+
+  const currentSlide = HERO_SLIDES[slideIdx];
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      {/* Minimal top header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--card)]/95 backdrop-blur">
-        <WeaveBand className="rounded-none h-[6px]" />
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2.5 no-underline">
+      {/* Crisp single-row header */}
+      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--card)]/96 backdrop-blur">
+        <WeaveBand className="h-[5px] rounded-none" />
+        <div className="mx-auto flex h-[64px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link to="/" className="flex shrink-0 items-center gap-2.5 no-underline">
             <AbebaLogo size={38} />
-            <div>
-              <div className="font-display text-lg font-semibold leading-tight text-[var(--ink)]">
-                {t("app.brandAm")} · {t("app.brand")}
+            <div className="leading-tight">
+              <div className="font-display text-lg font-semibold text-[var(--ink)] whitespace-nowrap">
+                {t("app.brandAm")}
+                <span className="hidden sm:inline"> · {t("app.brand")}</span>
               </div>
-              <div className="hidden text-xs text-[var(--muted)] sm:block">
+              <div className="hidden text-[11px] font-medium text-[var(--muted)] md:block">
                 {t("app.sandboxBanner")}
               </div>
             </div>
@@ -31,26 +103,26 @@ export function LandingPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              to="/rules-and-regulations"
-              className="hidden min-h-[40px] items-center rounded-md px-3 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--ink)]/5 sm:inline-flex"
+              to="/how-equb-works"
+              className="hidden h-[44px] items-center rounded-lg px-3.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--ink)]/6 sm:inline-flex"
             >
               {isAm ? "ደንቦች" : "Rules"}
             </Link>
             <button
               type="button"
               onClick={() => toggleLanguage()}
-              className="inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-md border border-[var(--line)] px-2.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--ink)]/5"
-              aria-label="Toggle language"
+              className="inline-flex h-[44px] min-w-[48px] items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--bg)]/45 px-2.5 text-sm font-bold text-[var(--ink)] hover:bg-[var(--ink)]/6"
+              aria-label={isAm ? "Switch to English" : "ወደ አማርኛ ቀይር"}
             >
               {t("nav.language")}
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--ink)]/5"
+              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--bg)]/45 text-[var(--ink)] hover:bg-[var(--ink)]/6"
               aria-label={t("nav.theme")}
             >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
             <Link to="/login">
               <Button variant="secondary">{t("auth.signIn")}</Button>
@@ -60,149 +132,173 @@ export function LandingPage() {
       </header>
 
       <main>
-        {/* Hero anchored by Adey Abeba (Bidens macroptera) */}
-        <section className="relative overflow-hidden border-b border-[var(--line)]">
-          <img
-            src="/assets/adey-abeba.jpg"
-            alt="Golden Adey Abeba flowers (Bidens macroptera) blooming in Ethiopia"
-            className="h-[460px] w-full object-cover object-center sm:h-[520px]"
-          />
+        {/* Interactive moving cultural background gallery */}
+        <section
+          className="relative h-[540px] overflow-hidden border-b border-[var(--line)] sm:h-[600px]"
+          aria-roledescription="carousel"
+          aria-label="Ethiopian Equb heritage gallery"
+        >
+          {HERO_SLIDES.map((slide, idx) => (
+            <img
+              key={slide.src}
+              src={slide.src}
+              alt={slide.alt}
+              loading={idx === 0 ? "eager" : "lazy"}
+              aria-hidden={idx !== slideIdx}
+              className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+                idx === slideIdx ? "opacity-100 hero-slide-active" : "opacity-0"
+              }`}
+            />
+          ))}
+
+          {/* Rich readable scrim for WCAG AA contrast on every photo */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(110deg, rgba(26,21,25,0.88) 0%, rgba(26,21,25,0.68) 52%, rgba(43,35,121,0.40) 100%)",
+                "linear-gradient(108deg, rgba(22,16,22,0.90) 0%, rgba(22,16,22,0.72) 52%, rgba(43,35,121,0.46) 100%)",
             }}
             aria-hidden="true"
           />
-          <div className="absolute inset-0 flex items-center">
-            <div className="mx-auto w-full max-w-6xl px-4 py-12 text-[#F9F3E4]">
-              <div className="max-w-2xl space-y-5">
-                <p className="inline-flex items-center gap-2 rounded-full border border-[#F0BC45]/60 bg-[#1A1519]/65 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#F0BC45]">
-                  <span>አደይ አበባ · Adey Abeba (Bidens macroptera)</span>
-                </p>
-                <h1 className="font-display text-4xl font-semibold leading-tight sm:text-5xl">
-                  {isAm
-                    ? "ባህላዊ የኢትዮጵያ እቁብ፣ በዘመናዊ ግልጽነት።"
-                    : "Ethiopia’s trusted Equb tradition, built for clarity and fairness."}
-                </h1>
-                <p className="max-w-prose text-base text-[#F3EBD6]/90 sm:text-lg">
-                  {isAm
-                    ? "ከቤተሰብ፣ ከጓደኞች ወይም ከተማሪዎች ጋር በግል ቡድን ይቆጥቡ። የተቆለፈ ደንብ፣ ግልጽ ዕጣ እና የማይቀየር የክፍያ መዝገብ።"
-                    : "Save together in private invitation circles with frozen group rules, verifiable lottery draws, transparent holdbacks, and an append-only financial ledger."}
-                </p>
-                <div className="flex flex-wrap gap-3 pt-1">
-                  <Link to="/register">
-                    <Button>
-                      {t("auth.createAccount")}
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Link to="/how-equb-works">
-                    <button
-                      type="button"
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-md border-2 border-[#F9F3E4]/80 bg-[#1A1519]/45 px-4 py-2 text-sm font-semibold text-[#F9F3E4] hover:bg-[#1A1519]/70"
-                    >
-                      <BookOpen className="h-4 w-4" />
-                      {isAm ? "እቁብ እንዴት ይሰራል?" : "How Equb works"}
-                    </button>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
-        <WeaveBand className="rounded-none h-[10px]" />
-
-        {/* Three trust pillars */}
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
-          <div className="grid gap-5 md:grid-cols-3">
-            <article className="patch-card patch-top-ochre space-y-2 p-6">
-              <Scale className="h-6 w-6 text-[var(--indigo)]" aria-hidden="true" />
-              <h2 className="font-display text-xl font-semibold">
-                {isAm ? "ፍትሐዊና የሚረጋገጥ ዕጣ" : "Verifiable lottery draws"}
-              </h2>
-              <p className="text-sm text-[var(--muted)]">
-                {isAm
-                  ? "የአባላት ዝርዝር ሲቆለፍ ዕጣው በSHA-256 ዘር ይወጣል። ማንም አስተዳዳሪ በድብቅ ሊቀይረው አይችልም።"
-                  : "Draws run once on a frozen roster using a logged SHA-256 seed so any member can independently verify the turn order."}
+          <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col justify-between px-4 py-10 text-[#F9F3E4] sm:px-6 sm:py-14">
+            <div className="my-auto max-w-2xl space-y-5">
+              <p className="inline-flex items-center gap-2 rounded-full border border-[#F0BC45]/60 bg-[#1A1519]/70 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#F0BC45]">
+                <span>አደይ አበባ · Abeba Digital Equb</span>
               </p>
-            </article>
-            <article className="patch-card patch-top-emerald space-y-2 p-6">
-              <ShieldCheck className="h-6 w-6 text-[var(--emerald-text)]" aria-hidden="true" />
-              <h2 className="font-display text-xl font-semibold">
-                {isAm ? "የማይቀየር መዝገብ እና ዋስትና" : "Immutable ledger & holdbacks"}
-              </h2>
-              <p className="text-sm text-[var(--muted)]">
-                {isAm
-                  ? "ሁሉም ክፍያዎች በማይቀየር መዝገብ ይመዘገባሉ። ቀደምት ተረኞች 30%፣ መካከለኛ 10%፣ የመጨረሻ 0% መያዣ አላቸው።"
-                  : "Every confirmed payment, fee, holdback, and payout is append-only and reconciled mathematically against source records."}
-              </p>
-            </article>
-            <article className="patch-card patch-top-indigo space-y-2 p-6">
-              <Lock className="h-6 w-6 text-[var(--indigo)]" aria-hidden="true" />
-              <h2 className="font-display text-xl font-semibold">
-                {isAm ? "ግልጽ ክፍያ እና ኃላፊነት" : "Honest sandbox & fee disclosure"}
-              </h2>
-              <p className="text-sm text-[var(--muted)]">
-                {isAm
-                  ? "በአሁኑ ጊዜ የትምህርት ሙከራ (sandbox) ነው። እውነተኛ ገንዘብ የሚሰበሰበው ፈቃድና ህጋዊ ማረጋገጫ ሲጠናቀቅ ብቻ ነው።"
-                  : "Currently running in sandbox mode. Real-money collections (Telebirr, CBE Birr, eBirr) and Fayda verification stay disabled until official approvals complete."}
-              </p>
-            </article>
-          </div>
-        </section>
 
-        {/* Cultural grounding section using local non-watermarked assets */}
-        <section className="mx-auto max-w-6xl px-4 pb-16">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="patch-card patch-top-crimson overflow-hidden">
-              <img
-                src="/assets/mesob.jpg"
-                alt="Traditional hand-woven Ethiopian mesob basket"
-                loading="lazy"
-                className="h-64 w-full object-cover"
-              />
-              <div className="space-y-2 p-6">
-                <h2 className="font-display text-2xl font-semibold">
-                  {isAm ? "በመሶብ ዙሪያ ያለው መተማመን" : "Inspired by the woven mesob"}
-                </h2>
-                <p className="text-sm text-[var(--muted)]">
-                  {isAm
-                    ? "እንደ ባህላዊ መሶብ፣ እያንዳንዱ አባል በቡድኑ ዙሪያ የራሱ ቦታ አለው። የ3D ቀለበት እይታ የአባላትን ክፍያ በቀላሉ ያሳያል።"
-                    : "Just like strands woven into a mesob, every member holds a visible slot around the shared pot — brought to life in the interactive Ring & Pot view."}
-                </p>
-              </div>
-            </div>
+              <h1 className="font-display text-4xl font-semibold leading-[1.12] sm:text-5xl lg:text-6xl">
+                {isAm
+                  ? "ባህላዊ የኢትዮጵያ እቁብ፣ በዘመናዊ ግልጽነት።"
+                  : "Ethiopia’s trusted Equb tradition, made simple for everyone."}
+              </h1>
 
-            <div className="patch-card patch-top-terracotta overflow-hidden">
-              <img
-                src="/assets/equb-gathering.jpg"
-                alt="Traditional Ethiopian community gathering around a mesob"
-                loading="lazy"
-                className="h-64 w-full object-cover"
-              />
-              <div className="space-y-2 p-6">
-                <h2 className="font-display text-2xl font-semibold">
-                  {isAm ? "ማህበረሰብ እና ግልጽ ደንብ" : "Built for real communities"}
-                </h2>
-                <p className="text-sm text-[var(--muted)]">
-                  {isAm
-                    ? "ግልጽ የቡድን ደንቦችን፣ የክፍያ መርሐ ግብርን እና የውይይት መድረክን በአንድ ቦታ ያግኙ።"
-                    : "Review versioned rules before joining, track every due date and payout, and communicate privately inside your group."}
-                </p>
-                <div className="pt-2">
-                  <Link
-                    to="/rules-and-regulations"
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--indigo)] hover:underline"
+              <p className="max-w-xl text-base leading-relaxed text-[#F3EBD6]/92 sm:text-lg">
+                {isAm
+                  ? "ከቤተሰብ እና ጓደኞች ጋር በግል ቡድን ይቆጥቡ። በድምፅ የሚረዳ Addis AI፣ ግልጽ ዕጣ እና የማይቀየር የክፍያ መዝገብ።"
+                  : "Save together with family and friends in private circles. Guided step-by-step by Addis AI in Amharic, Oromo, Tigrinya, Somali, and English — by voice or text."}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link to="/register">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-[50px] items-center gap-2 rounded-lg border-2 border-[#E4A81E] bg-[#E4A81E] px-6 py-2.5 text-base font-bold text-[#1A1519] shadow-sm transition hover:brightness-95"
                   >
-                    {isAm ? "ሙሉ ደንብ እና መመሪያ ያንብቡ" : "Read rules, fees & privacy"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
+                    {t("auth.createAccount")}
+                    <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </Link>
+                <Link to="/how-equb-works">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-[50px] items-center gap-2 rounded-lg border-2 border-[#F9F3E4]/85 bg-[#1A1519]/50 px-5 py-2.5 text-base font-semibold text-[#F9F3E4] hover:bg-[#1A1519]/75"
+                  >
+                    <BookOpen className="h-5 w-5" aria-hidden="true" />
+                    {isAm ? "እቁብ እንዴት ይሰራል?" : "How Equb works"}
+                  </button>
+                </Link>
               </div>
             </div>
+
+            {/* Bottom accessible carousel controls */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <p className="text-sm font-medium text-[#F3EBD6]/90">
+                {isAm ? currentSlide.captionAm : currentSlide.captionEn}
+              </p>
+              <div className="flex items-center gap-2">
+                <div
+                  className="flex items-center gap-1.5"
+                  role="tablist"
+                  aria-label="Gallery slides"
+                >
+                  {HERO_SLIDES.map((s, idx) => (
+                    <button
+                      key={s.src}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === slideIdx}
+                      aria-label={`Show slide ${idx + 1}`}
+                      onClick={() => setSlideIdx(idx)}
+                      className={`h-3 rounded-full transition-all ${
+                        idx === slideIdx
+                          ? "w-8 bg-[#F0BC45]"
+                          : "w-3 bg-[#F9F3E4]/50 hover:bg-[#F9F3E4]/80"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaused((p) => !p)}
+                  aria-label={paused ? "Play background slideshow" : "Pause background slideshow"}
+                  className="ml-2 inline-flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#F9F3E4]/60 bg-[#1A1519]/60 text-[#F9F3E4] hover:bg-[#1A1519]/85"
+                >
+                  {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <WeaveBand className="h-[10px] rounded-none" />
+
+        {/* Friendly 4-pillar overview for new users */}
+        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mb-8 max-w-2xl">
+            <h2 className="font-display text-3xl font-semibold text-[var(--ink)]">
+              {isAm ? "ለመጀመር ቀላል፣ ለማመን ጠንካራ" : "Simple to use, built to be trusted"}
+            </h2>
+            <p className="mt-2 text-base text-[var(--muted)]">
+              {isAm
+                ? "ቴክኖሎጂ አዲስ ቢሆንብዎትም እንኳ Addis AI በድምፅ እና በጽሑፍ እያንዳንዱን እርምጃ ያሳይዎታል።"
+                : "Even if you are brand new to smartphone apps, Addis AI walks you through every step by voice and text."}
+            </p>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <article className="patch-card patch-top-ochre space-y-2.5 p-6">
+              <Mic className="h-6 w-6 text-[var(--indigo)]" aria-hidden="true" />
+              <h3 className="font-display text-xl font-semibold">Addis AI</h3>
+              <p className="text-sm text-[var(--muted)]">
+                {isAm
+                  ? "በአማርኛ፣ ኦሮምኛ፣ ትግርኛ፣ ሶማልኛ እና እንግሊዝኛ በድምፅ ይጠይቁ።"
+                  : "Voice & text guidance in Amharic, Afaan Oromo, Tigrinya, Somali, and English."}
+              </p>
+            </article>
+            <article className="patch-card patch-top-emerald space-y-2.5 p-6">
+              <Scale className="h-6 w-6 text-[var(--emerald-text)]" aria-hidden="true" />
+              <h3 className="font-display text-xl font-semibold">
+                {isAm ? "ፍትሐዊ ዕጣ" : "Verifiable lottery"}
+              </h3>
+              <p className="text-sm text-[var(--muted)]">
+                {isAm
+                  ? "የተቆለፈ ዝርዝር እና የሚረጋገጥ SHA-256 ዘር።"
+                  : "Drawn once on a frozen roster with an auditable seed anyone can replay."}
+              </p>
+            </article>
+            <article className="patch-card patch-top-indigo space-y-2.5 p-6">
+              <ShieldCheck className="h-6 w-6 text-[var(--indigo)]" aria-hidden="true" />
+              <h3 className="font-display text-xl font-semibold">
+                {isAm ? "የማይቀየር መዝገብ" : "Append-only ledger"}
+              </h3>
+              <p className="text-sm text-[var(--muted)]">
+                {isAm
+                  ? "እያንዳንዱ ክፍያ እና ዕጣ በማይቀየር መዝገብ ይቀመጣል።"
+                  : "Every payment, holdback, and payout is append-only and reconciled mathematically."}
+              </p>
+            </article>
+            <article className="patch-card patch-top-crimson space-y-2.5 p-6">
+              <Lock className="h-6 w-6 text-[var(--crimson)]" aria-hidden="true" />
+              <h3 className="font-display text-xl font-semibold">
+                {isAm ? "የግል ውይይት" : "Private chat"}
+              </h3>
+              <p className="text-sm text-[var(--muted)]">
+                {isAm
+                  ? "ከቡድን አባላት ጋር በግል ወይም በቡድን ይነጋገሩ፣ ማሳወቂያም ይድረስዎት።"
+                  : "Direct peer messaging, group threads, announcements, and instant unread badges."}
+              </p>
+            </article>
           </div>
         </section>
       </main>
