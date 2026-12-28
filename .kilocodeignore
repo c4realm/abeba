@@ -1,4 +1,8 @@
-# Keep secrets and junk out of the agent's context
+# Keep secrets, private data, and junk out of the agent's context
+/data/
+/data/**
+/Data/
+/Data/**
 .env
 .env.*
 !.env.example
