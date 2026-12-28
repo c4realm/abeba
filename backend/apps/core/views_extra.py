@@ -7,8 +7,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.audit.models import ComplianceItem, IncidentCase
-from apps.groups.models import MessageReport
-from services import assistant, commission, ops
+from apps.groups.models import DirectMessage, MessageReport
+from services import assistant, commission, direct_chat, ops
 from services import messages as message_service
 from services.rules import DEFAULT_RULES, RuleViolation
 
@@ -111,7 +111,17 @@ class ReviewReportSerializer(serializers.Serializer):
 
 class AssistantChatSerializer(serializers.Serializer):
     prompt = serializers.CharField(min_length=1, max_length=1000, trim_whitespace=True)
-    language = serializers.ChoiceField(choices=["en", "am"], required=False, default="en")
+    language = serializers.ChoiceField(
+        choices=["am", "en", "om", "ti", "so", "sid", "wal"], required=False, default="am"
+    )
+    history = serializers.ListField(child=serializers.DictField(), required=False, default=list)
+
+
+class AssistantTtsSerializer(serializers.Serializer):
+    text = serializers.CharField(min_length=1, max_length=800, trim_whitespace=True)
+    language = serializers.ChoiceField(
+        choices=["am", "en", "om", "ti", "so", "sid", "wal"], required=False, default="am"
+    )
 
 
 class PublicRules(APIView):
@@ -150,10 +160,50 @@ class AssistantChat(APIView):
             reply = assistant.ask_assistant(
                 prompt=s.validated_data["prompt"],
                 target_language=s.validated_data["language"],
+                conversation_history=s.validated_data.get("history", []),
             )
         except RuleViolation as err:
             raise ValidationError({"detail": err.message, "code": err.code}) from err
         return Response(reply)
+
+
+class AssistantTts(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        s = AssistantTtsSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            result = assistant.synthesize_speech(
+                text=s.validated_data["text"],
+                target_language=s.validated_data["language"],
+            )
+        except RuleViolation as err:
+            raise ValidationError({"detail": err.message, "code": err.code}) from err
+        return Response(result)
+
+
+class AssistantStt(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        upload = request.FILES.get("audio")
+        if not upload:
+            raise ValidationError({"detail": "Please attach an audio recording."})
+        language = str(request.data.get("language", "am"))
+        try:
+            result = assistant.transcribe_speech(
+                audio_bytes=upload.read(),
+                filename=upload.name or "audio.webm",
+                language=language,
+            )
+        except RuleViolation as err:
+            raise ValidationError({"detail": err.message, "code": err.code}) from err
+        return Response(result)
 
 
 class AdminPlatformOverview(APIView):
@@ -226,3 +276,61 @@ class AdminReviewMessageReport(APIView):
                 raise NotFound(err.message) from err
             raise ValidationError({"detail": err.message}) from err
         return Response({"id": str(report.id), "status": report.status})
+
+
+class DirectMessageSerializer(serializers.ModelSerializer):
+    sender_id = serializers.UUIDField(source="sender.id", read_only=True)
+    sender_name = serializers.CharField(source="sender.full_name", read_only=True)
+    recipient_id = serializers.UUIDField(source="recipient.id", read_only=True)
+
+    class Meta:
+        model = DirectMessage
+        fields = ["id", "sender_id", "sender_name", "recipient_id", "body", "read_at", "created_at"]
+        read_only_fields = fields
+
+
+class DirectMessageCreateSerializer(serializers.Serializer):
+    body = serializers.CharField(min_length=1, max_length=2000, trim_whitespace=True)
+
+
+class ChatUnreadSummary(APIView):
+    """Aggregate unread notification counts across private DMs and group chats."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(direct_chat.get_unread_summary(request.user))
+
+
+class ChatContactList(APIView):
+    """Members sharing an Equb circle with the current user (plus existing DM threads)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"results": direct_chat.list_contacts(request.user)})
+
+
+class DirectMessageThread(APIView):
+    """Private 1-on-1 message thread between authorized Equb peers."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, peer_id):
+        try:
+            msgs = direct_chat.list_thread_and_mark_read(request.user, peer_id)
+        except RuleViolation as err:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied(err.message) from err
+        return Response({"results": DirectMessageSerializer(msgs, many=True).data})
+
+    def post(self, request, peer_id):
+        s = DirectMessageCreateSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            msg = direct_chat.send_direct_message(request.user, peer_id, body=s.validated_data["body"])
+        except RuleViolation as err:
+            if err.code == "forbidden":
+                from rest_framework.exceptions import PermissionDenied
+
+                raise PermissionDenied(err.message) from err
+            raise ValidationError({"detail": err.message}) from err
+        return Response(DirectMessageSerializer(msg).data, status=status.HTTP_201_CREATED)

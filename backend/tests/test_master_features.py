@@ -354,9 +354,10 @@ def test_addis_ai_status_and_proxy_guard():
     user = _make_user("+251911004001")
     client = _client_for(user)
 
-    assert client.get("/api/v1/assistant/status/").json()["configured"] is False
-    unconf = client.post("/api/v1/assistant/chat/", {"prompt": "How does Equb work?"}, format="json")
-    assert unconf.status_code == 400
+    with override_settings(ADDIS_AI_BASE_URL="", ADDIS_API_KEY=""):
+        assert client.get("/api/v1/assistant/status/").json()["configured"] is False
+        unconf = client.post("/api/v1/assistant/chat/", {"prompt": "How does Equb work?"}, format="json")
+        assert unconf.status_code == 400
 
     fake_resp = MagicMock()
     fake_resp.status = 200
@@ -506,3 +507,79 @@ def test_private_data_importer_dry_run_idempotent_and_prod_blocked(tmp_path):
 
     with pytest.raises(RuleViolation):
         providers.get_adapter("unknown")
+
+
+# --- 8. Private 1-on-1 Direct Chat, Notifications & Addis AI Voice ---
+@pytest.mark.django_db
+def test_direct_chat_isolation_unread_badges_and_voice_endpoints():
+    g, (u1, u2, _) = _active_lottery_group()
+    outsider = _make_user("+251911008099", "Stranger")
+    c1, c2, c_out = _client_for(u1), _client_for(u2), _client_for(outsider)
+
+    # Contacts list contains Equb peer, not outsider
+    contacts = c1.get("/api/v1/chats/contacts/").json()["results"]
+    contact_ids = {c["user_id"] for c in contacts}
+    assert str(u2.id) in contact_ids
+    assert str(outsider.id) not in contact_ids
+
+    # Outsider cannot DM u1
+    assert c_out.post(f"/api/v1/chats/direct/{u1.id}/", {"body": "Spam"}, format="json").status_code == 403
+    assert c_out.get(f"/api/v1/chats/direct/{u1.id}/").status_code == 403
+
+    # u1 sends private DM -> u2 sees unread notification count = 1
+    sent = c1.post(f"/api/v1/chats/direct/{u2.id}/", {"body": "Selam Dawit!"}, format="json")
+    assert sent.status_code == 201
+    unread = c2.get("/api/v1/chats/unread/").json()
+    assert unread["dm_unread"] == 1
+    assert unread["total_unread"] == 1
+
+    # Opening thread marks DM read -> unread drops to 0
+    thread = c2.get(f"/api/v1/chats/direct/{u1.id}/").json()["results"]
+    assert len(thread) == 1
+    assert c2.get("/api/v1/chats/unread/").json()["dm_unread"] == 0
+
+    # Group message triggers group unread notification until marked read
+    assert c1.post(f"/api/v1/groups/{g.id}/messages/", {"body": "Meeting at 5"}, format="json").status_code == 201
+    assert c2.get("/api/v1/chats/unread/").json()["group_unread"] == 1
+    assert c2.post(f"/api/v1/groups/{g.id}/messages/read/").status_code == 200
+    assert c2.get("/api/v1/chats/unread/").json()["group_unread"] == 0
+
+    # Addis AI TTS returns graceful fallback when unconfigured; STT rejects missing file
+    with override_settings(ADDIS_AI_BASE_URL="", ADDIS_API_KEY=""):
+        tts = c1.post("/api/v1/assistant/tts/", {"text": "Selam", "language": "am"}, format="json")
+        assert tts.status_code == 200
+        assert tts.json()["available"] is False
+    stt = c1.post("/api/v1/assistant/stt/", {}, format="multipart")
+    assert stt.status_code == 400
+    # Verify Addis AI supports Oromo/Tigrinya/Somali language codes
+    status_langs = {item["code"] for item in c1.get("/api/v1/assistant/status/").json()["languages"]}
+    assert {"am", "en", "om", "ti", "so"}.issubset(status_langs)
+
+    # Mocked Addis AI TTS (binary audio) and STT (multipart transcript)
+    tts_resp = MagicMock()
+    tts_resp.status = 200
+    tts_resp.getheader.return_value = "audio/mpeg"
+    tts_resp.read.return_value = b"ID3fakeaudio"
+    tts_conn = MagicMock()
+    tts_conn.getresponse.return_value = tts_resp
+
+    stt_resp = MagicMock()
+    stt_resp.status = 200
+    stt_resp.read.return_value = json.dumps({"text": "እቁብ ምንድን ነው?"}).encode()
+    stt_conn = MagicMock()
+    stt_conn.getresponse.return_value = stt_resp
+
+    with override_settings(ADDIS_AI_BASE_URL="https://api.addis.test", ADDIS_API_KEY="k-test"):
+        with patch("http.client.HTTPSConnection", return_value=tts_conn):
+            t_ok = c1.post("/api/v1/assistant/tts/", {"text": "ሰላም", "language": "am"}, format="json")
+            assert t_ok.status_code == 200
+            assert t_ok.json()["available"] is True
+            assert t_ok.json()["content_type"] == "audio/mpeg"
+
+        with patch("http.client.HTTPSConnection", return_value=stt_conn):
+            from django.core.files.uploadedfile import SimpleUploadedFile
+
+            audio_file = SimpleUploadedFile("q.webm", b"fake-webm-bytes", content_type="audio/webm")
+            s_ok = c1.post("/api/v1/assistant/stt/", {"audio": audio_file, "language": "am"}, format="multipart")
+            assert s_ok.status_code == 200
+            assert s_ok.json()["text"] == "እቁብ ምንድን ነው?"

@@ -96,3 +96,18 @@ class GroupMessageReport(APIView):
             {"id": str(report.id), "status": report.status},
             status=status.HTTP_201_CREATED,
         )
+
+
+class GroupMessageMarkRead(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        from services import direct_chat
+
+        group = get_object_or_404(Group, pk=pk)
+        try:
+            message_service._require_group_participant(group, request.user)
+        except RuleViolation as err:
+            _handle_violation(err)
+        direct_chat.mark_group_messages_read(request.user, group)
+        return Response({"ok": True})

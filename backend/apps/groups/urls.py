@@ -20,5 +20,6 @@ urlpatterns = [
     path('guarantors/<uuid:guarantor_id>/respond/', views.RespondGuarantor.as_view()),
     path('<uuid:pk>/lottery-verify/', views_extra.GroupLotteryVerify.as_view()),
     path('<uuid:pk>/messages/', views_extra.GroupMessageListCreate.as_view()),
+    path('<uuid:pk>/messages/read/', views_extra.GroupMessageMarkRead.as_view()),
     path('<uuid:pk>/messages/<uuid:message_id>/report/', views_extra.GroupMessageReport.as_view()),
 ]

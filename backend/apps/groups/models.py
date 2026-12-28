@@ -140,3 +140,35 @@ class MessageReport(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["message", "reported_by"], name="one_report_per_user_per_message"),
         ]
+
+
+class GroupMessageRead(models.Model):
+    """Tracks when a member last read a group's discussion thread for accurate unread badges."""
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="message_reads")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_message_reads")
+    last_read_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["group", "user"], name="unique_group_message_read"),
+        ]
+
+
+class DirectMessage(models.Model):
+    """Private 1-on-1 message between members sharing an Equb circle (or platform support/admin)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sent_direct_messages"
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="received_direct_messages"
+    )
+    body = models.TextField(max_length=2000)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["recipient", "read_at"]),
+            models.Index(fields=["sender", "recipient", "created_at"]),
+        ]
