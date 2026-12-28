@@ -86,3 +86,15 @@ Agents append one entry per session. Humans read this to track and explain the w
   - Cash-before-fee case leaves `ob.fee_applied = 50.00` on a `PAID` obligation with `fee_collected = 0.00` (needs human decision if waiver rule wanted).
   - `AuditEvent` is used for `holdback.released` and `bonus.distributed` totals in `reconcile()` because no relational tables exist for them yet.
 - **Next step:** Human pushes `fix/seg2-ledger-fee-integrity`, opens PR to `main`, verifies PostgreSQL CI once Segment 1 is merged, and decides on fee destination & P0 guarantor receivable flow.
+
+## 2026-12-29 · Antigravity · feat/abeba-master-refinement
+- **Issue:** Master implementation refinement (branched off `fix/seg2-ledger-fee-integrity`)
+- **What changed (files):**
+  - Data protection & assets: `.gitignore`, `.clineignore`, `.kilocodeignore` (ignore `/data/`, `/Data/`), `frontend/public/assets/{adey-abeba,mesob,equb-gathering,community-market}.jpg` (watermarked `pic_3.jpg` excluded), `backend/apps/core/management/commands/import_private_data.py` (`--dry-run` / `--commit-local`, production-blocked, idempotent, PII-free).
+  - Backend models & migrations: `accounts/0003` (`User.Role` expanded for ops separation, `IdentityVerification`, `FaydaAuthState`), `groups/0004` (`GroupMessage`, `MessageReport`), `money/0005` (`Payment` normalized states/provider refs, `ProviderEvent`, `AnnualCommission`), `audit/0004` (`IncidentCase`, `EvidenceExport`, `ComplianceItem`).
+  - Backend services & APIs: `services/{commission,providers,fayda,assistant,messages,ops}.py`, `services/groups.py` (`verify_lottery_draw`), `apps/{accounts,groups,money,core}/{views_extra,urls}.py`, `config/{settings,settings_test}.py` (32+ byte test key fixing JWT warnings), `backend/.env.example`.
+  - Frontend: `lib/storage.ts`, safe `localStorage` in `i18n/index.ts` & `ThemeContext.tsx` (fixes Node `vitest` crash), `types/api.ts`, `App.tsx` (lazy routes), `components/{Layout,GroupMessagesPanel,SystemAdminPanels}.tsx`, `pages/{LandingPage,RulesAndRegulationsPage,AssistantPage,DashboardPage,ProfilePage,GroupWorkspacePage,AdminConsolePage}.tsx`.
+  - Tests & docs: `backend/tests/test_master_features.py`, `docs/{POST_QUANTUM_READINESS,COMPLIANCE_REGISTER,DECISIONS,AGENT_LOG}.md`.
+- **Checks run:** See final report below for exact `./scripts/check.sh` output (ruff, django check, migrations, pytest + coverage, bandit, pip-audit, eslint, prettier, vitest, tsc + vite build, npm audit; gitleaks has 21 pre-existing leaks on older `main` commits).
+- **Open questions / risks:** Real credentials & approvals still needed for Telebirr, CBE Birr (or SantimPay), eBirr, Fayda eSignet, and Addis AI; PostgreSQL trigger verification pending live Postgres; image asset licensing tracked in `docs/COMPLIANCE_REGISTER.md`; legal review needed on regulatory role, PDPA 1321/2024, and 2% annual commission activation.
+- **Next step:** Human reviews/merges `fix/seg2-ledger-fee-integrity` and `feat/abeba-master-refinement`, runs live Postgres tests, and supplies sandbox keys when ready.
