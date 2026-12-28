@@ -99,3 +99,44 @@ class Guarantor(models.Model):
                 name="unique_guarantor_per_membership",
             ),
         ]
+
+
+class GroupMessage(models.Model):
+    """Private group communication message or organizer announcement (server-authorized per group)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="group_messages")
+    body = models.TextField(max_length=2000)
+    is_announcement = models.BooleanField(default=False)
+    is_removed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["group", "created_at"])]
+
+
+class MessageReport(models.Model):
+    """Auditable report for moderating inappropriate group messages."""
+    class Status(models.TextChoices):
+        OPEN = "open"
+        REVIEWED = "reviewed"
+        DISMISSED = "dismissed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    message = models.ForeignKey(GroupMessage, on_delete=models.CASCADE, related_name="reports")
+    reported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="message_reports"
+    )
+    reason = models.CharField(max_length=500)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    resolution_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="reviewed_reports"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["message", "reported_by"], name="one_report_per_user_per_message"),
+        ]
