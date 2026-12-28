@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
+  BookOpen,
+  Bot,
   LogOut,
   Moon,
   PlusCircle,
@@ -84,12 +86,23 @@ export function Layout() {
                 </span>
               )}
             </NavLink>
-            {user?.role === "admin" && (
-              <NavLink to="/admin" className={navLinkClass}>
-                <Shield className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("nav.admin")}</span>
-              </NavLink>
-            )}
+            <NavLink to="/assistant" className={navLinkClass}>
+              <Bot className="h-4 w-4" />
+              <span className="hidden lg:inline">AI</span>
+            </NavLink>
+            <NavLink to="/rules-and-regulations" className={navLinkClass}>
+              <BookOpen className="h-4 w-4" />
+              <span className="hidden lg:inline">Rules</span>
+            </NavLink>
+            {user &&
+              ["admin", "compliance", "support", "finance_reviewer", "security_admin"].includes(
+                user.role,
+              ) && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  <Shield className="h-4 w-4" />
+                  <span className="hidden sm:inline">{t("nav.admin")}</span>
+                </NavLink>
+              )}
             <NavLink to="/profile" className={navLinkClass}>
               <UserIcon className="h-4 w-4" />
               <span className="hidden md:inline">{user?.full_name || t("nav.profile")}</span>

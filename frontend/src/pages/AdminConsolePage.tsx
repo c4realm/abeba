@@ -3,6 +3,13 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  AdminCommissionsPanel,
+  AdminCompliancePanel,
+  AdminIncidentsPanel,
+  AdminMessageReportsPanel,
+  AdminOverviewPanel,
+} from "../components/SystemAdminPanels";
+import {
   Button,
   ErrorBanner,
   LoadingState,
@@ -22,13 +29,24 @@ import type {
   UserProfile,
 } from "../types/api";
 
-type AdminTab = "disputes" | "groups" | "users" | "security" | "audit" | "students";
+type AdminTab =
+  | "overview"
+  | "disputes"
+  | "groups"
+  | "users"
+  | "security"
+  | "audit"
+  | "students"
+  | "commissions"
+  | "incidents"
+  | "compliance"
+  | "reports";
 
 export function AdminConsolePage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = useState<AdminTab>("disputes");
+  const [tab, setTab] = useState<AdminTab>("overview");
   const [reasonInput, setReasonInput] = useState("");
   const [expectedHead, setExpectedHead] = useState("");
   const [studentForm, setStudentForm] = useState({
@@ -125,9 +143,14 @@ export function AdminConsolePage() {
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--line)] pb-2">
         {(
           [
+            ["overview", "Overview"],
             ["disputes", t("admin.tabs.disputes")],
             ["groups", t("admin.tabs.groups")],
             ["users", t("admin.tabs.users")],
+            ["commissions", "Commissions"],
+            ["incidents", "Incidents"],
+            ["compliance", "Compliance"],
+            ["reports", "Reports"],
             ["security", t("admin.tabs.security")],
             ["audit", t("admin.tabs.audit")],
             ["students", t("admin.tabs.students")],
@@ -434,6 +457,12 @@ export function AdminConsolePage() {
           </div>
         </div>
       )}
+
+      {tab === "overview" && <AdminOverviewPanel />}
+      {tab === "commissions" && <AdminCommissionsPanel />}
+      {tab === "incidents" && <AdminIncidentsPanel />}
+      {tab === "compliance" && <AdminCompliancePanel />}
+      {tab === "reports" && <AdminMessageReportsPanel />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 
+import { GroupMessagesPanel } from "../components/GroupMessagesPanel";
 import { PayObligationModal } from "../components/PayObligationModal";
 import { RingAndPot3D } from "../components/RingAndPot3D";
 import {
@@ -24,6 +25,7 @@ import type {
   GroupTerms,
   Guarantor,
   LedgerResponse,
+  LotteryVerifyResponse,
   Membership,
   Obligation,
   Paginated,
@@ -31,7 +33,7 @@ import type {
   Payout,
 } from "../types/api";
 
-type WorkspaceTab = "overview" | "members" | "obligations" | "ledger" | "guarantors";
+type WorkspaceTab = "overview" | "members" | "obligations" | "ledger" | "guarantors" | "messages";
 
 export function GroupWorkspacePage() {
   const { id = "" } = useParams();
@@ -115,6 +117,13 @@ export function GroupWorkspacePage() {
     queryKey: ["group", id, "disputes"],
     queryFn: () => apiRequest<Paginated<Dispute>>(`/api/v1/groups/${id}/disputes/`),
     enabled: Boolean(groupQuery.data),
+    retry: false,
+  });
+
+  const lotteryVerifyQuery = useQuery({
+    queryKey: ["group", id, "lottery-verify"],
+    queryFn: () => apiRequest<LotteryVerifyResponse>(`/api/v1/groups/${id}/lottery-verify/`),
+    enabled: Boolean(groupQuery.data?.payout_model === "lottery" && groupQuery.data?.lottery_seed),
     retry: false,
   });
 
@@ -312,6 +321,7 @@ export function GroupWorkspacePage() {
             ["obligations", t("workspace.tabs.obligations")],
             ["ledger", t("workspace.tabs.ledger")],
             ["guarantors", t("workspace.tabs.guarantors")],
+            ["messages", "Messages"],
           ] as [WorkspaceTab, string][]
         ).map(([key, label]) => (
           <button
@@ -341,6 +351,27 @@ export function GroupWorkspacePage() {
             activeCycle={openCycle}
             obligations={obligations}
           />
+          {group.payout_model === "lottery" && lotteryVerifyQuery.data?.applicable && (
+            <section className="patch-card patch-top-emerald flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+              <div>
+                <h2 className="font-display text-base font-semibold">
+                  Auditable Lottery Verification
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Seed{" "}
+                  <code className="font-mono">
+                    {shortHash(lotteryVerifyQuery.data.lottery_seed, 16)}
+                  </code>{" "}
+                  · Audit seq #{lotteryVerifyQuery.data.draw_event_seq ?? "—"} · Replay match:{" "}
+                  {lotteryVerifyQuery.data.matches_seed_replay ? "Yes" : "No"}
+                </p>
+              </div>
+              <StatusBadge
+                value={lotteryVerifyQuery.data.verified ? "confirmed" : "failed"}
+                label={lotteryVerifyQuery.data.verified ? "Draw verified" : "Check required"}
+              />
+            </section>
+          )}
           {cycles.length > 0 && (
             <section className="patch-card p-5">
               <h2 className="mb-3 font-display text-lg font-semibold">Cycles</h2>
@@ -801,6 +832,10 @@ export function GroupWorkspacePage() {
             )}
           </section>
         </div>
+      )}
+
+      {tab === "messages" && (
+        <GroupMessagesPanel groupId={group.id} isOrganizer={group.is_organizer} />
       )}
 
       {payingObligation && (

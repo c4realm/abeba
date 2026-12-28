@@ -1,4 +1,5 @@
-export type UserRole = "member" | "admin";
+export type UserRole =
+  "member" | "admin" | "compliance" | "support" | "finance_reviewer" | "security_admin";
 export type UserStanding = "good" | "restricted" | "suspended";
 export type GroupStatus = "draft" | "recruiting" | "locked" | "active" | "completed" | "dissolved";
 export type GroupFrequency = "weekly" | "biweekly" | "monthly";
@@ -232,4 +233,176 @@ export interface AuditVerifyResponse {
   first_bad_seq: number | null;
   count: number;
   head_hash: string;
+}
+
+export interface FaydaStatus {
+  provider: string;
+  environment: string;
+  credentials_configured: boolean;
+  enabled: boolean;
+  simulation_allowed: boolean;
+  status: string;
+  production_access: string;
+  user_verification: {
+    status: "pending" | "verified" | "failed" | "dev_simulation";
+    provider: string;
+    verified_at: string | null;
+    label: string;
+  } | null;
+}
+
+export interface CommissionEstimate {
+  period_start: string;
+  period_end: string;
+  eligible_contribution_count: number;
+  eligible_volume: string;
+  rate: string;
+  estimated_commission: string;
+  collection_enabled: boolean;
+  note: string;
+}
+
+export interface AnnualCommissionRecord {
+  id: string;
+  user: string;
+  user_phone: string;
+  user_name: string;
+  period_start: string;
+  period_end: string;
+  eligible_volume: string;
+  rate: string;
+  commission_amount: string;
+  status: string;
+  receipt_no: string;
+  created_at: string;
+}
+
+export interface ProviderStatus {
+  provider: string;
+  environment: string;
+  credentials_configured: boolean;
+  enabled: boolean;
+  status: string;
+  production_access: string;
+  last_webhook_at: string | null;
+  note: string;
+}
+
+export interface AssistantStatus {
+  provider: string;
+  configured: boolean;
+  status: string;
+  note: string;
+}
+
+export interface GroupMessage {
+  id: string;
+  group: string;
+  sender_id: string;
+  sender_name: string;
+  body: string;
+  is_announcement: boolean;
+  created_at: string;
+}
+
+export interface LotteryVerifyResponse {
+  applicable: boolean;
+  verified: boolean;
+  reason?: string;
+  lottery_seed?: string;
+  draw_event_seq?: number | null;
+  draw_event_hash?: string | null;
+  member_count?: number;
+  has_duplicate_slots?: boolean;
+  matches_audit_record?: boolean;
+  matches_seed_replay?: boolean;
+}
+
+export interface AdminOverview {
+  platform: {
+    total_users: number;
+    active_groups: number;
+    recruiting_groups: number;
+    completed_groups: number;
+    dissolved_groups: number;
+    open_cycles: number;
+    users_unverified_email: number;
+    fayda_verified_users: number;
+  };
+  financial: {
+    confirmed_payments_total: string;
+    pending_payments: number;
+    failed_payments: number;
+    reversed_payments: number;
+    pending_payouts: number;
+    completed_payouts: number;
+    payouts_net_total: string;
+    ledger_entries_count: number;
+    reconciliation_drift_groups: number;
+    reconciliation_total_drift: string;
+    commission_rate: string;
+    commission_collection_enabled: boolean;
+  };
+  integrations: ProviderStatus[];
+  database: {
+    engine: string;
+    healthy: boolean;
+    error: string | null;
+    append_only_triggers: string;
+  };
+  audit: {
+    ok: boolean;
+    first_bad_seq: number | null;
+    count: number;
+    head_hash: string;
+  };
+  compliance_ops: {
+    open_disputes: number;
+    open_incidents: number;
+    open_message_reports: number;
+    pending_compliance_items: number;
+    security_events_count: number;
+  };
+}
+
+export interface IncidentCase {
+  id: string;
+  case_ref: string;
+  title: string;
+  category: string;
+  severity: "low" | "medium" | "high" | "critical";
+  status: "open" | "investigating" | "escalated" | "closed";
+  summary: string;
+  group_id: string | null;
+  subject_user_id: string | null;
+  opened_by_id: string;
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComplianceItem {
+  id: string;
+  requirement: string;
+  source: string;
+  applicability: string;
+  owner: string;
+  status: string;
+  evidence: string;
+  review_date: string | null;
+  next_action: string;
+  updated_at: string;
+}
+
+export interface MessageReportItem {
+  id: string;
+  group_id: string;
+  group_name: string;
+  message: string;
+  message_body: string;
+  reason: string;
+  status: string;
+  resolution_note: string;
+  reviewed_at: string | null;
+  created_at: string;
 }

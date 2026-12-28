@@ -14,7 +14,7 @@ import {
 import { useAuth } from "../context/useAuth";
 import { ApiError, apiRequest } from "../lib/api";
 import { formatBirr, formatDate } from "../lib/format";
-import type { Group, Notice, Paginated } from "../types/api";
+import type { Group, Notice, Paginated, ProviderStatus } from "../types/api";
 
 const TOP_ACCENTS = [
   "patch-top-indigo",
@@ -36,6 +36,11 @@ export function DashboardPage() {
   const noticesQuery = useQuery({
     queryKey: ["notices"],
     queryFn: () => apiRequest<Paginated<Notice>>("/api/v1/notices/"),
+  });
+
+  const providersQuery = useQuery({
+    queryKey: ["payment-providers"],
+    queryFn: () => apiRequest<{ providers: ProviderStatus[] }>("/api/v1/payments/providers/"),
   });
 
   const groups = groupsQuery.data?.results ?? [];
@@ -67,6 +72,19 @@ export function DashboardPage() {
       </div>
 
       <WeaveBand />
+
+      {providersQuery.data?.providers && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--card)] px-4 py-2.5 text-xs">
+          <span className="font-semibold text-[var(--muted)]">Payment gateways:</span>
+          {providersQuery.data.providers.map((p) => (
+            <StatusBadge
+              key={p.provider}
+              value={p.credentials_configured ? "due" : "draft"}
+              label={`${p.provider}: ${p.status.replace(/_/g, " ")}`}
+            />
+          ))}
+        </div>
+      )}
 
       {user && (!user.email_verified_at || !user.birth_date) && (
         <div className="patch-card patch-top-ochre flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
