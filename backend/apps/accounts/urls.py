@@ -12,4 +12,8 @@ urlpatterns = [
     path('verify-email/confirm/', views.VerifyEmailConfirm.as_view()),
     path('password-reset/request/', views.PasswordResetRequest.as_view()),
     path('password-reset/confirm/', views.PasswordResetConfirm.as_view()),
+    path('fayda/status/', views.FaydaStatus.as_view()),
+    path('fayda/start/', views.FaydaStart.as_view()),
+    path('fayda/callback/', views.FaydaCallback.as_view()),
+    path('fayda/simulate/', views.FaydaSimulate.as_view()),
 ]

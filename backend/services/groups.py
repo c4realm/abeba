@@ -75,6 +75,47 @@ def _lottery_shuffle(items: list[int], seed: str) -> list[int]:
     return pool
 
 
+def verify_lottery_draw(group: Group) -> dict:
+    """Independently verify that a locked/active lottery group's slot draw matches its logged seed."""
+    from apps.audit.models import AuditEvent
+
+    if group.payout_model != Group.PayoutModel.LOTTERY:
+        return {"applicable": False, "verified": False, "reason": "Group uses rotational payout order."}
+    if not group.lottery_seed:
+        return {"applicable": True, "verified": False, "reason": "Lottery has not been drawn yet."}
+
+    draw_event = AuditEvent.objects.filter(group_id=group.id, action="group.lottery_drawn").order_by("seq").first()
+    memberships = list(
+        group.memberships.filter(slot__isnull=False).order_by("accepted_at", "id")
+    )
+    slots = [m.slot for m in memberships]
+    has_duplicates = len(slots) != len(set(slots))
+    replayed = _lottery_shuffle(list(range(1, group.member_count + 1)), group.lottery_seed)
+    actual_map = {str(m.id): m.slot for m in memberships}
+    recorded_map = draw_event.payload.get("assignments", {}) if draw_event else {}
+    replayed_map = (
+        {str(m.id): slot for m, slot in zip(memberships, replayed, strict=True)}
+        if len(memberships) == len(replayed)
+        else {}
+    )
+    matches_event = bool(draw_event) and recorded_map == actual_map
+    matches_replay = (
+        sorted(replayed) == list(range(1, group.member_count + 1))
+        and replayed_map == actual_map
+    )
+    return {
+        "applicable": True,
+        "verified": (not has_duplicates) and matches_event and matches_replay,
+        "lottery_seed": group.lottery_seed,
+        "draw_event_seq": draw_event.seq if draw_event else None,
+        "draw_event_hash": draw_event.hash if draw_event else None,
+        "member_count": group.member_count,
+        "has_duplicate_slots": has_duplicates,
+        "matches_audit_record": matches_event,
+        "matches_seed_replay": matches_replay,
+    }
+
+
 @transaction.atomic
 def create_group(
     organizer,

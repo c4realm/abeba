@@ -11,7 +11,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from services import accounts as account_service
-from services import audit
+from services import audit, fayda
+from services.rules import RuleViolation
 
 from .serializers import (
     PasswordResetConfirmSerializer,
@@ -185,3 +186,51 @@ class PasswordResetConfirm(APIView):
         except DjangoValidationError as err:
             raise ValidationError({"password": list(err.messages)}) from err
         return Response({"detail": "Password reset complete."})
+
+
+class FaydaStatus(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(fayda.fayda_status_summary(request.user))
+
+
+class FaydaStart(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        consent = bool(request.data.get("consent_accepted", False))
+        try:
+            payload = fayda.start_fayda_flow(request.user, consent_accepted=consent)
+        except RuleViolation as err:
+            raise ValidationError({"detail": err.message, "code": err.code}) from err
+        return Response(payload)
+
+
+class FaydaCallback(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        state = str(request.data.get("state", "")).strip()
+        code = str(request.data.get("code", "")).strip()
+        try:
+            record = fayda.consume_fayda_callback(request.user, state=state, code=code)
+        except RuleViolation as err:
+            raise ValidationError({"detail": err.message, "code": err.code}) from err
+        return Response({"status": record.status, "provider": record.provider})
+
+
+class FaydaSimulate(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        consent = bool(request.data.get("consent_accepted", False))
+        try:
+            record = fayda.run_dev_simulation(request.user, consent_accepted=consent)
+        except RuleViolation as err:
+            raise ValidationError({"detail": err.message, "code": err.code}) from err
+        return Response({
+            "status": record.status,
+            "provider": record.provider,
+            "label": "Development simulation — not Fayda verified",
+        })
