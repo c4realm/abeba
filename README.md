@@ -41,7 +41,7 @@ Abeba Equb is a mobile-first web application that brings the Ethiopian **Equb** 
 
 The project focuses on making group contributions, payment deadlines, payout order, and member responsibilities easier to understand and track. It also addresses a central challenge in rotating savings groups: balancing the risk between members who receive the pot early and those who receive it later.
 
-<sub>Project status: active development · November 10–December 14, 2026</sub>
+<sub>Project status: active development · Senior Year Capstone Project (2025–2026)</sub>
 
 <sub>⚠️ **Academic prototype:** all payments are simulated. No real money is held, moved, or transmitted. See the <a href="#disclaimer">disclaimer</a>.</sub>
 
@@ -80,9 +80,9 @@ The project focuses on making group contributions, payment deadlines, payout ord
 | **Primary audience** | University students and other community members |
 | **Backend** | Python, Django 5.2, Django REST Framework |
 | **Database** | SQLite for local development; PostgreSQL planned for deployment |
-| **Frontend** | React-based application planned |
-| **Payment handling** | Sandbox simulation only |
-| **Current stage** | Business-rule engine implemented; user-facing application under development |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Three.js |
+| **Payment handling** | Sandbox simulation only (provider adapters ready for sandbox credentials) |
+| **Current stage** | Full-stack application implemented; external merchant/Fayda approvals and live Postgres deployment pending |
 
 ### What Abeba is designed to provide
 
@@ -237,27 +237,31 @@ These mechanisms are intended to make the history of financial and administrativ
 
 ## Feature status
 
-The project is under active development. The table below distinguishes implemented work from work that is still in progress or planned.
+The table below reflects what is **actually built and tested** versus what is waiting on external credentials, approvals, or live deployment.
 
 | Area | Current status |
 |---|---|
-| Payout tiers, holdback, and premium calculations | <span>Built and tested</span> |
-| Late-payment ladder and boundary cases | Built and tested |
-| Insert-only ledger with idempotent writes | Built and tested |
-| Hash-chained audit log and integrity check | Built and tested |
-| Hourly deadline job, safe to run more than once | Built and tested |
-| Phone registration and login (bcrypt, JWT, rate limiting) | Built and tested |
-| Demo time travel for staging | Built |
-| Groups, joining, terms acceptance, cycles, and obligations API | In progress |
-| Sandbox payments, cycle close, and payout | Planned |
-| React authentication, create/join flows, and payment sheet | Planned |
-| Ring and Pot connected to live application data | Planned |
-| Group detail, organizer view, demo seed data, staging deployment | Planned |
-| Disputes, hardship extension, notices, and admin console | Planned |
-| Amharic interface and Ethiopian calendar support | Planned |
-| Guarantor, lottery order, student registry, email delivery | Stretch goals |
+| Payout tiers, holdback, and 2% early-recipient premium | Built and tested |
+| Annual 2% platform service commission (separate from early premium) | Built and tested (collection **disabled** behind feature flag) |
+| Late-payment ladder, dispute pause, hardship extension, and cover order | Built and tested |
+| Insert-only ledger, fee-on-collection fix, and `ledger_reconcile` | Built and tested |
+| Hash-chained audit log, integrity check, and Postgres triggers | Built and tested (SQLite verified; live Postgres run pending) |
+| Deterministic SHA-256 lottery draw + independent verification API | Built and tested |
+| Phone registration/login (bcrypt, HttpOnly JWT refresh, rate limit) | Built and tested |
+| Groups, joining, versioned/frozen terms, guarantors, student registry | Built and tested |
+| Sandbox payments, 48h cash peer ack, payouts, 72h auto-ack | Built and tested |
+| Private group chat, announcements, moderation & 1-on-1 DMs + unread badges | Built and tested |
+| Public pages (Landing gallery, About, Equb History, Rules, Support, Contact) | Built and tested |
+| Platform System Admin console (overview, incidents, evidence, compliance, contacts) | Built and tested |
+| React + TS + Three.js Ring & Pot + EN/AM localization + light/dark themes | Built and tested |
+| Addis AI voice & text guide (Amharic, Oromo, Tigrinya, Somali, English, etc.) | Built — live backend key configured in local `backend/.env` |
+| Telebirr & CBE Birr provider adapters + HMAC webhook verification | Built — awaiting merchant sandbox credentials |
+| eBirr adapter | Interface built — disabled / not configured |
+| Fayda eSignet OpenID Connect (PKCE S256) | Boundary built — awaiting partner credentials (`dev_simulation` labelled) |
+| Safe local data importer (`import_private_data`) | Built and tested (`Data/` gitignored, prod blocked, PII-free) |
+| Live PostgreSQL CI verification, production deployment, legal review | Pending |
 
-For the latest development progress, see [`timeline.html`](timeline.html) and the repository's [GitHub issues](https://github.com/c4realm/abeba/issues).
+For the latest development progress, see [`docs/AGENT_LOG.md`](docs/AGENT_LOG.md), [`docs/DECISIONS.md`](docs/DECISIONS.md), and [`timeline.html`](timeline.html).
 
 ---
 
@@ -301,22 +305,20 @@ Some free hosting environments can sleep when idle, making a continuously runnin
 
 | Layer | Technology | Role |
 |---|---|---|
-| Backend language | Python | Application and business-rule implementation |
-| Backend framework | Django 5.2 | Core web application |
-| API | Django REST Framework | HTTP API |
-| Authentication | SimpleJWT, bcrypt | Token-based authentication and password hashing |
+| Backend language | Python 3.12+ | Application and business-rule implementation |
+| Backend framework | Django 5.2 | Core web application (dev-only `/admin/`) |
+| API | Django REST Framework | REST API + `/api/v1/schema/` OpenAPI endpoint |
+| Authentication | SimpleJWT, bcrypt | Short-lived JWT + `HttpOnly` rotating refresh cookie |
 | Local database | SQLite | Quick local development |
-| Planned deployment database | PostgreSQL (Neon) | Persistent hosted database |
-| Planned frontend | React, Vite | User-facing web application |
-| Planned styling | Tailwind CSS | Frontend styling |
-| Planned routing and data | React Router, TanStack Query | Navigation and server-state management |
-| Planned 3D visualization | Three.js | Ring and Pot visualization |
-| Planned localization | react-i18next | Interface translation support |
-| Testing and quality | pytest, Ruff, Bandit, pip-audit, Gitleaks | Tests, linting, security checks, dependency auditing, and secret scanning |
+| Deployment database | PostgreSQL (Neon) | Persistent hosted database with append-only triggers |
+| Frontend | React 19, TypeScript, Vite | Lazy-loaded, mobile-first web application |
+| Styling | Tailwind CSS 4 | Woven Circle design tokens, light & dark modes |
+| Routing and data | React Router, TanStack Query | Navigation and server-state management |
+| 3D visualization | Three.js | Interactive Ring and Pot visualization |
+| Localization | react-i18next | English and Amharic UI (plus Addis AI multi-language) |
+| Testing and quality | pytest (≥90% coverage), Ruff, Bandit, pip-audit, ESLint, Prettier, Vitest, Gitleaks | Full-stack tests, linting, security, and secret scanning |
 | Automation | GitHub Actions | CI and scheduled deadline processing |
-| Planned hosting | Vercel, Render | Frontend and backend hosting |
-
-Some frontend and deployment technologies are part of the planned implementation and should not be interpreted as already deployed features.
+| Target hosting | Vercel, Render | Frontend and backend hosting |
 
 ---
 
@@ -327,24 +329,32 @@ abeba/
 ├── backend/
 │   ├── config/                 # Django settings, URLs, test settings
 │   ├── apps/
-│   │   ├── accounts/           # User model, registration, login
-│   │   ├── groups/             # Group, GroupTerms, Membership
-│   │   ├── cycles/             # Cycle, Obligation
-│   │   ├── money/              # LedgerEntry, Payout
-│   │   ├── audit/              # AuditEvent and hash chain
-│   │   └── core/               # Shared infrastructure, demo clock, endpoints
-│   ├── services/               # Tiers, payout, ladder, ledger, audit, deadlines
-│   └── tests/                  # Business-rule and backend tests
-├── frontend/                   # Frontend application and design tokens
+│   │   ├── accounts/           # User (ops roles), AuthToken, StudentRegistry, Fayda OIDC models
+│   │   ├── groups/             # Group, GroupTerms, Membership, Guarantor, GroupMessage, DirectMessage
+│   │   ├── cycles/             # Cycle, Obligation, Notice, Dispute
+│   │   ├── money/              # LedgerEntry, Payout, Payment, ShortfallCover, ProviderEvent, AnnualCommission
+│   │   ├── audit/              # AuditEvent, SecurityEvent, IncidentCase, EvidenceExport, ComplianceItem, ContactMessage
+│   │   └── core/               # Shared infra, demo clock, seed_demo, import_private_data, admin ops APIs
+│   ├── services/               # Tiers, payout, ladder, ledger, audit, deadlines, commission, providers, Fayda, Addis AI, chat, ops
+│   └── tests/                  # 78 backend tests (~90.9% coverage)
+├── frontend/
+│   ├── public/assets/          # Cultural heritage images (non-watermarked)
+│   └── src/
+│       ├── components/         # Layout, PublicHeader, AddisAiBubble, AbebaPetals, LiveClockCorner, RingAndPot3D, SystemAdminPanels
+│       ├── pages/              # Landing, About, History, Rules, Support, Contact, Dashboard, GroupWorkspace, Messages, Assistant, Profile, AdminConsole
+│       ├── i18n/               # English + Amharic translation files
+│       └── styles/             # Woven Circle tokens.css and app.css
 ├── docs/
 │   ├── CHARTER.md              # Business rules
 │   ├── CODE_GUIDE.md           # Code explanations and key concepts
 │   ├── DECISIONS.md            # Technical decision log
 │   ├── AGENT_LOG.md            # AI-assisted development record
+│   ├── COMPLIANCE_REGISTER.md  # Ethiopian regulatory & legal review register
+│   ├── POST_QUANTUM_READINESS.md # Honest NIST PQC migration assessment
 │   └── prototypes/
 │       └── ring-and-pot.html   # 3D Ring and Pot prototype
 ├── scripts/
-│   ├── check.sh                # Local quality and security checks
+│   ├── check.sh                # Shared local & CI quality and security checks
 │   ├── setup_github.sh         # GitHub setup helper
 │   └── tasks.json              # Project task definitions
 ├── .github/                    # CI, scheduled workflow, issue templates
@@ -382,7 +392,7 @@ source .venv/bin/activate
 ### 3. Install backend dependencies
 
 ```bash
-pip install -r requirements.txt ruff bandit pip-audit
+pip install -r requirements-dev.txt
 ```
 
 ### 4. Configure the environment
@@ -393,24 +403,29 @@ cp .env.example .env
 
 For a quick local run using SQLite, remove or leave unset the `DATABASE_URL` line in `.env`, as appropriate for the local configuration.
 
-### 5. Run database migrations
+### 5. Run database migrations and optional demo seed
 
 ```bash
 python manage.py migrate
 python manage.py createcachetable
+DEMO_MODE=1 python manage.py seed_demo --password 'DemoPassword123!'
 ```
 
-### 6. Start the development server
+*(Private data in local `Data/` is gitignored and never committed; inspect safely with `python manage.py import_private_data --dry-run`.)*
+
+### 6. Start the backend and frontend
 
 ```bash
-python manage.py runserver
+# Terminal 1 — Backend (http://127.0.0.1:8000/)
+DEMO_MODE=1 python manage.py runserver
+
+# Terminal 2 — Frontend (http://localhost:5173/)
+cd ../frontend
+npm ci
+npm run dev
 ```
 
-The backend should be available at:
-
-```text
-http://127.0.0.1:8000/
-```
+Open **`http://localhost:5173/welcome`** for the public landing page, Equb History, About, Rules, Support, and Contact pages, or sign in with a seeded account (e.g. `+251911000901` / `DemoPassword123!`, or admin `+251911000900`).
 
 ### 7. Check the health endpoint
 
@@ -458,11 +473,16 @@ The backend reads environment variables for runtime configuration.
 |---|---|
 | `ENVIRONMENT` | Runtime environment: `dev`, `staging`, or `production`. |
 | `DEBUG` | Enables debug behavior in development only. |
-| `DEMO_MODE` | Enables demo time travel. Never enable this in production. |
-| `SECRET_KEY` | Django secret key. Required outside development; never commit it. |
-| `DATABASE_URL` | PostgreSQL connection string. Leave unset for local SQLite configuration. |
+| `DEMO_MODE` | Enables demo time travel and `seed_demo`. Never enable in production. |
+| `SECRET_KEY` | Django secret key (`>= 32` bytes recommended). Required outside dev. |
+| `DATABASE_URL` | PostgreSQL connection string. Leave unset for local SQLite. |
 | `ALLOWED_HOSTS` | Comma-separated list of permitted hostnames. |
 | `CRON_TOKEN` | Secret used to protect the scheduled deadline endpoint. |
+| `PLATFORM_ANNUAL_COMMISSION_RATE` | Annual service commission rate (default `0.02`, separate from Charter early premium). |
+| `PLATFORM_ANNUAL_COMMISSION_ENABLED` | Keeps automatic collection off (`false`) pending legal/consent review. |
+| `TELEBIRR_*`, `CBE_BIRR_*`, `EBIRR_*` | Backend-only payment provider sandbox/webhook credentials (see `backend/.env.example`). |
+| `FAYDA_*` | Backend-only Fayda eSignet OpenID Connect (PKCE S256) configuration. |
+| `ADDIS_AI_BASE_URL`, `ADDIS_API_KEY` | Backend-only Addis AI credentials (never put in `VITE_*` frontend variables). |
 
 Never commit `.env` files, passwords, API tokens, signing keys, or other secrets.
 
@@ -478,11 +498,11 @@ From the repository root:
 
 The check script runs the project's configured quality and security checks, including:
 
-- Ruff
-- pytest
-- Bandit
-- pip-audit
+- Ruff, Django system check, and migrations check
+- pytest with coverage gate (`fail_under = 90`)
+- Bandit and pip-audit
 - Gitleaks
+- ESLint, Prettier, Vitest, Vite TypeScript build, and npm audit
 
 A successful run should finish with:
 
