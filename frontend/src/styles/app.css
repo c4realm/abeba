@@ -133,7 +133,37 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hero-slide-active,
-  .mic-recording {
+  .mic-recording,
+  .abeba-petal {
     animation: none !important;
   }
+}
+
+/* Slow, gentle Adey Abeba flower snowfall triggered by clicking the Abeba logo */
+@keyframes abeba-petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(var(--sway, 28px), 48vh, 0) rotate(140deg);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(calc(var(--sway, 28px) * -0.7), 108vh, 0) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+.abeba-petal {
+  position: fixed;
+  top: -36px;
+  pointer-events: none;
+  z-index: 60;
+  animation-name: abeba-petal-fall;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: forwards;
 }

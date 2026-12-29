@@ -40,7 +40,8 @@ type AdminTab =
   | "commissions"
   | "incidents"
   | "compliance"
-  | "reports";
+  | "reports"
+  | "contacts";
 
 export function AdminConsolePage() {
   const { t } = useTranslation();
@@ -92,6 +93,22 @@ export function AdminConsolePage() {
       return apiRequest<AuditVerifyResponse>(`/api/v1/admin/audit/verify/${q}`);
     },
     enabled: tab === "audit",
+  });
+  const contactsQuery = useQuery({
+    queryKey: ["admin", "contacts"],
+    queryFn: () =>
+      apiRequest<{
+        results: Array<{
+          id: string;
+          name: string;
+          phone: string;
+          email: string;
+          category: string;
+          message: string;
+          created_at: string;
+        }>;
+      }>("/api/v1/admin/contacts/"),
+    enabled: tab === "contacts",
   });
 
   const adminAction = useMutation({
@@ -151,6 +168,7 @@ export function AdminConsolePage() {
             ["incidents", "Incidents"],
             ["compliance", "Compliance"],
             ["reports", "Reports"],
+            ["contacts", "Contacts"],
             ["security", t("admin.tabs.security")],
             ["audit", t("admin.tabs.audit")],
             ["students", t("admin.tabs.students")],
@@ -463,6 +481,34 @@ export function AdminConsolePage() {
       {tab === "incidents" && <AdminIncidentsPanel />}
       {tab === "compliance" && <AdminCompliancePanel />}
       {tab === "reports" && <AdminMessageReportsPanel />}
+      {tab === "contacts" && (
+        <section className="patch-card space-y-3 p-5">
+          <h3 className="font-display text-lg font-semibold">
+            Contact &amp; Complaint Submissions
+          </h3>
+          {contactsQuery.isLoading ? (
+            <LoadingState />
+          ) : (contactsQuery.data?.results.length ?? 0) === 0 ? (
+            <p className="text-sm text-[var(--muted)]">No contact messages yet.</p>
+          ) : (
+            contactsQuery.data?.results.map((c) => (
+              <article
+                key={c.id}
+                className="space-y-1.5 rounded-lg border border-[var(--line)] p-3.5 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">{c.name}</span>
+                  <StatusBadge value="due" label={c.category} />
+                </div>
+                <p className="text-[var(--ink)]">{c.message}</p>
+                <div className="text-xs text-[var(--muted)]">
+                  {[c.phone, c.email, formatDateTime(c.created_at)].filter(Boolean).join(" · ")}
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      )}
     </div>
   );
 }

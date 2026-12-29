@@ -25,8 +25,22 @@ const TOP_ACCENTS = [
 ];
 
 export function DashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const isAm = i18n.language === "am";
+  const hour = new Date().getHours();
+  const warmGreeting = isAm
+    ? hour < 12
+      ? "እንደምን አደሩ"
+      : hour < 18
+        ? "እንደምን ዋሉ"
+        : "እንደምን አመሹ"
+    : hour < 12
+      ? "Good morning"
+      : hour < 18
+        ? "Good afternoon"
+        : "Good evening";
+  const firstName = user?.full_name?.trim().split(/\s+/)[0] || "";
 
   const groupsQuery = useQuery({
     queryKey: ["groups"],
@@ -51,9 +65,9 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-[var(--ink)] sm:text-4xl">
-            {t("dashboard.title")}
+            {firstName ? `${warmGreeting}, ${firstName}` : t("dashboard.title")}
           </h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t("dashboard.subtitle")}</p>
+          <p className="mt-1 text-base text-[var(--muted)]">{t("dashboard.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link to="/join">
