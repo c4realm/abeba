@@ -583,3 +583,31 @@ def test_direct_chat_isolation_unread_badges_and_voice_endpoints():
             s_ok = c1.post("/api/v1/assistant/stt/", {"audio": audio_file, "language": "am"}, format="multipart")
             assert s_ok.status_code == 200
             assert s_ok.json()["text"] == "እቁብ ምንድን ነው?"
+
+
+@pytest.mark.django_db
+def test_public_contact_submit_and_admin_only_read():
+    anon = APIClient()
+    res = anon.post(
+        "/api/v1/public/contact/",
+        {
+            "name": "Test Visitor",
+            "phone": "+251911223344",
+            "email": "visitor@example.test",
+            "category": "complaint",
+            "message": "Testing the contact form submission.",
+        },
+        format="json",
+    )
+    assert res.status_code == 201
+    assert res.json()["category"] == "complaint"
+
+    # Anonymous and ordinary members cannot list submitted complaints
+    assert anon.get("/api/v1/admin/contacts/").status_code == 401
+    member = _make_user("+251911009100", "Regular Member")
+    assert _client_for(member).get("/api/v1/admin/contacts/").status_code == 403
+
+    admin = _make_user("+251911009101", "Ops Admin", role=User.Role.ADMIN)
+    listed = _client_for(admin).get("/api/v1/admin/contacts/")
+    assert listed.status_code == 200
+    assert len(listed.json()["results"]) == 1

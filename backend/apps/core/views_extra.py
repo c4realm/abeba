@@ -6,7 +6,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.audit.models import ComplianceItem, IncidentCase
+from apps.audit.models import ComplianceItem, ContactMessage, IncidentCase
 from apps.groups.models import DirectMessage, MessageReport
 from services import assistant, commission, direct_chat, ops
 from services import messages as message_service
@@ -334,3 +334,35 @@ class DirectMessageThread(APIView):
                 raise PermissionDenied(err.message) from err
             raise ValidationError({"detail": err.message}) from err
         return Response(DirectMessageSerializer(msg).data, status=status.HTTP_201_CREATED)
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ["id", "name", "phone", "email", "category", "message", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
+class PublicContactSubmit(APIView):
+    """Public contact & complaint submission endpoint (throttled)."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        s = ContactMessageSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        record = ContactMessage.objects.create(**s.validated_data)
+        return Response(
+            {"id": str(record.id), "category": record.category, "detail": "Thank you! Our team received your message."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminContactList(APIView):
+    permission_classes = [IsOpsRole]
+
+    def get(self, request):
+        rows = ContactMessage.objects.order_by("-created_at")[:100]
+        return Response({"results": ContactMessageSerializer(rows, many=True).data})

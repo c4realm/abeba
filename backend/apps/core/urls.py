@@ -15,6 +15,8 @@ urlpatterns = [
     path('admin/student-registry/', views.AdminStudentRegistryListCreate.as_view()),
     path('admin/audit/verify/', views.AdminAuditVerify.as_view()),
     path('public/rules/', views_extra.PublicRules.as_view()),
+    path('public/contact/', views_extra.PublicContactSubmit.as_view()),
+    path('admin/contacts/', views_extra.AdminContactList.as_view()),
     path('assistant/status/', views_extra.AssistantStatus.as_view()),
     path('assistant/chat/', views_extra.AssistantChat.as_view()),
     path('assistant/tts/', views_extra.AssistantTts.as_view()),

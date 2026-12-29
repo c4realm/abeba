@@ -97,3 +97,24 @@ class ComplianceItem(models.Model):
     review_date = models.DateField(null=True, blank=True)
     next_action = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class ContactMessage(models.Model):
+    """Public contact, feedback, and complaint submissions stored for team review."""
+    class Category(models.TextChoices):
+        COMPLAINT = "complaint"
+        QUESTION = "question"
+        SUPPORT = "support"
+        PARTNERSHIP = "partnership"
+        TECHNICAL = "technical"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=24, blank=True)
+    email = models.EmailField(blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.QUESTION)
+    message = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["category", "created_at"])]
