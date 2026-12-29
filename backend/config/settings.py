@@ -140,3 +140,49 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Annual platform service commission (distinct from the Charter 2% early-recipient premium).
+PLATFORM_ANNUAL_COMMISSION_RATE = os.getenv("PLATFORM_ANNUAL_COMMISSION_RATE", "0.02")
+PLATFORM_ANNUAL_COMMISSION_ENABLED = os.getenv("PLATFORM_ANNUAL_COMMISSION_ENABLED", "false").lower() == "true"
+
+# Payment provider adapters (backend-only config; empty values report "not_configured").
+TELEBIRR_ENABLED = os.getenv("TELEBIRR_ENABLED", "false").lower() == "true"
+TELEBIRR_ENV = os.getenv("TELEBIRR_ENV", "sandbox")
+TELEBIRR_BASE_URL = os.getenv("TELEBIRR_BASE_URL", "")
+TELEBIRR_APP_ID = os.getenv("TELEBIRR_APP_ID", "")
+TELEBIRR_APP_SECRET = os.getenv("TELEBIRR_APP_SECRET", "")
+TELEBIRR_MERCHANT_CODE = os.getenv("TELEBIRR_MERCHANT_CODE", "")
+TELEBIRR_WEBHOOK_SECRET = os.getenv("TELEBIRR_WEBHOOK_SECRET", "")
+
+CBE_BIRR_ENABLED = os.getenv("CBE_BIRR_ENABLED", "false").lower() == "true"
+CBE_BIRR_ENV = os.getenv("CBE_BIRR_ENV", "sandbox")
+CBE_BIRR_GATEWAY_URL = os.getenv("CBE_BIRR_GATEWAY_URL", "")
+CBE_BIRR_MERCHANT_ID = os.getenv("CBE_BIRR_MERCHANT_ID", "")
+CBE_BIRR_API_KEY = os.getenv("CBE_BIRR_API_KEY", "")
+CBE_BIRR_WEBHOOK_SECRET = os.getenv("CBE_BIRR_WEBHOOK_SECRET", "")
+
+EBIRR_ENABLED = os.getenv("EBIRR_ENABLED", "false").lower() == "true"
+EBIRR_ENV = os.getenv("EBIRR_ENV", "sandbox")
+EBIRR_BASE_URL = os.getenv("EBIRR_BASE_URL", "")
+EBIRR_API_KEY = os.getenv("EBIRR_API_KEY", "")
+EBIRR_MERCHANT_ID = os.getenv("EBIRR_MERCHANT_ID", "")
+EBIRR_WEBHOOK_SECRET = os.getenv("EBIRR_WEBHOOK_SECRET", "")
+
+# Fayda eSignet OpenID Connect configuration (backend-only).
+FAYDA_ENABLED = os.getenv("FAYDA_ENABLED", "false").lower() == "true"
+FAYDA_ENV = os.getenv("FAYDA_ENV", "sandbox")
+FAYDA_ISSUER = os.getenv("FAYDA_ISSUER", "")
+FAYDA_CLIENT_ID = os.getenv("FAYDA_CLIENT_ID", "")
+FAYDA_REDIRECT_URI = os.getenv("FAYDA_REDIRECT_URI", "")
+FAYDA_AUTHORIZATION_ENDPOINT = os.getenv("FAYDA_AUTHORIZATION_ENDPOINT", "")
+FAYDA_TOKEN_ENDPOINT = os.getenv("FAYDA_TOKEN_ENDPOINT", "")
+FAYDA_JWKS_URI = os.getenv("FAYDA_JWKS_URI", "")
+FAYDA_SIMULATION_ALLOWED = (
+    ENVIRONMENT != "production"
+    and os.getenv("FAYDA_SIMULATION_ALLOWED", "false").lower() == "true"
+)
+
+# Addis AI in-app assistant (backend-only API key; never exposed to clients).
+ADDIS_AI_BASE_URL = os.getenv("ADDIS_AI_BASE_URL", "")
+ADDIS_API_KEY = os.getenv("ADDIS_API_KEY", "")
+ADDIS_AI_TIMEOUT_SECONDS = int(os.getenv("ADDIS_AI_TIMEOUT_SECONDS", "20"))

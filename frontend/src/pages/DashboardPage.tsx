@@ -14,7 +14,7 @@ import {
 import { useAuth } from "../context/useAuth";
 import { ApiError, apiRequest } from "../lib/api";
 import { formatBirr, formatDate } from "../lib/format";
-import type { Group, Notice, Paginated } from "../types/api";
+import type { Group, Notice, Paginated, ProviderStatus } from "../types/api";
 
 const TOP_ACCENTS = [
   "patch-top-indigo",
@@ -25,8 +25,22 @@ const TOP_ACCENTS = [
 ];
 
 export function DashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const isAm = i18n.language === "am";
+  const hour = new Date().getHours();
+  const warmGreeting = isAm
+    ? hour < 12
+      ? "እንደምን አደሩ"
+      : hour < 18
+        ? "እንደምን ዋሉ"
+        : "እንደምን አመሹ"
+    : hour < 12
+      ? "Good morning"
+      : hour < 18
+        ? "Good afternoon"
+        : "Good evening";
+  const firstName = user?.full_name?.trim().split(/\s+/)[0] || "";
 
   const groupsQuery = useQuery({
     queryKey: ["groups"],
@@ -38,6 +52,11 @@ export function DashboardPage() {
     queryFn: () => apiRequest<Paginated<Notice>>("/api/v1/notices/"),
   });
 
+  const providersQuery = useQuery({
+    queryKey: ["payment-providers"],
+    queryFn: () => apiRequest<{ providers: ProviderStatus[] }>("/api/v1/payments/providers/"),
+  });
+
   const groups = groupsQuery.data?.results ?? [];
   const unreadCount = noticesQuery.data?.results.filter((n) => n.read_at === null).length ?? 0;
 
@@ -46,9 +65,9 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-[var(--ink)] sm:text-4xl">
-            {t("dashboard.title")}
+            {firstName ? `${warmGreeting}, ${firstName}` : t("dashboard.title")}
           </h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t("dashboard.subtitle")}</p>
+          <p className="mt-1 text-base text-[var(--muted)]">{t("dashboard.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link to="/join">
@@ -67,6 +86,19 @@ export function DashboardPage() {
       </div>
 
       <WeaveBand />
+
+      {providersQuery.data?.providers && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--card)] px-4 py-2.5 text-xs">
+          <span className="font-semibold text-[var(--muted)]">Payment gateways:</span>
+          {providersQuery.data.providers.map((p) => (
+            <StatusBadge
+              key={p.provider}
+              value={p.credentials_configured ? "due" : "draft"}
+              label={`${p.provider}: ${p.status.replace(/_/g, " ")}`}
+            />
+          ))}
+        </div>
+      )}
 
       {user && (!user.email_verified_at || !user.birth_date) && (
         <div className="patch-card patch-top-ochre flex flex-wrap items-center justify-between gap-3 p-4 text-sm">

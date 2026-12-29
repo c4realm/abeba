@@ -4,7 +4,7 @@ from django.db import transaction
 
 from apps.core.clock import get_now
 from apps.cycles.models import Notice, Obligation
-from services import audit, cycles, ladder, ledger, payments, payout
+from services import audit, cycles, ladder, payments, payout
 from services.rules import get_rules
 
 OPEN_STATUSES = ["scheduled", "due", "late", "cure"]
@@ -51,7 +51,6 @@ def process_deadlines(now=None) -> dict:
                                   dispute_open=ob.dispute_open)
             if new in ("cure", "defaulted") and ob.fee_applied == 0:
                 fee = ladder.fee_amount(ob.amount, rules["fee_rate"], rules["fee_cap"])
-                ledger.record(group, "fee", fee, membership=ob.membership, cycle=ob.cycle, key=f"fee:{ob.id}")
                 ob.fee_applied = fee
                 summary["fees"] += 1
                 audit.append_event("obligation.fee_applied", {"obligation": str(ob.id), "fee": str(fee)}, group=group)

@@ -1,10 +1,11 @@
 from datetime import datetime
+from decimal import Decimal
 
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditEvent
 from apps.money.models import LedgerEntry
-from services import audit
+from services import audit, ledger, payments
 from services.deadlines import process_deadlines
 from services.ladder import ADDIS
 
@@ -13,16 +14,24 @@ def test_ladder_end_to_end_and_idempotent(setup_obligation):
     group, m, ob = setup_obligation()
     process_deadlines(now=datetime(2026, 11, 11, 9, tzinfo=ADDIS))       # late, no fee
     assert LedgerEntry.objects.filter(kind="fee").count() == 0
-    process_deadlines(now=datetime(2026, 11, 13, 9, tzinfo=ADDIS))       # cure, fee once
+    process_deadlines(now=datetime(2026, 11, 13, 9, tzinfo=ADDIS))       # cure, fee charged (not booked)
     process_deadlines(now=datetime(2026, 11, 13, 10, tzinfo=ADDIS))      # run again: nothing new
-    assert LedgerEntry.objects.filter(kind="fee").count() == 1
+    assert LedgerEntry.objects.filter(kind="fee").count() == 0
+    assert ledger.balance(group) == Decimal("0.00")
     ob.refresh_from_db()
     assert ob.status == "cure" and str(ob.fee_applied) == "50.00"
-    process_deadlines(now=datetime(2026, 11, 17, 9, tzinfo=ADDIS))       # defaulted
+    process_deadlines(now=datetime(2026, 11, 17, 9, tzinfo=ADDIS))       # defaulted, still unpaid
     ob.refresh_from_db()
     m.user.refresh_from_db()
     assert ob.status == "defaulted" and m.user.standing == "restricted"
-    assert LedgerEntry.objects.filter(kind="fee").count() == 1
+    assert LedgerEntry.objects.filter(kind="fee").count() == 0
+    assert ledger.balance(group) == Decimal("0.00")
+
+    # Fee is booked in the ledger only when collected with payment
+    payments.pay_obligation(m.user, ob.id, "sandbox", "deadlines-ladder-pay-1")
+    fee_rows = LedgerEntry.objects.filter(group=group, kind="fee")
+    assert fee_rows.count() == 1 and fee_rows.first().amount == Decimal("50.00")
+    assert ledger.balance(group) == Decimal("1050.00")
     assert audit.verify_chain()[0] and AuditEvent.objects.count() >= 4
 
 

@@ -50,6 +50,17 @@ def _confirm_obligation_payment(obligation: Obligation, payment: Payment, now) -
         cycle=obligation.cycle,
         key=f"contrib:{obligation.id}",
     )
+    # Book only the fee actually collected in this confirmed payment, never at charge time.
+    fee_collected = max(Decimal("0.00"), q(payment.amount - obligation.amount))
+    if fee_collected > Decimal("0.00"):
+        ledger.record(
+            group,
+            LedgerEntry.Kind.FEE,
+            fee_collected,
+            membership=membership,
+            cycle=obligation.cycle,
+            key=f"fee:{obligation.id}",
+        )
     ShortfallCover.objects.filter(
         obligation=obligation, source=ShortfallCover.Source.PAYOUT_CLAIM, settled_at__isnull=True
     ).update(settled_at=now)
@@ -90,6 +101,7 @@ def _confirm_obligation_payment(obligation: Obligation, payment: Payment, now) -
             "obligation": str(obligation.id),
             "method": payment.method,
             "amount": str(payment.amount),
+            "fee_collected": str(fee_collected),
         },
         actor=payment.confirmed_by or membership.user,
         group=group,

@@ -1,3 +1,8 @@
+# Private source data and local imports — never commit
+/data/
+/data/**
+/Data/
+/Data/**
 node_modules/
 dist/
 __pycache__/

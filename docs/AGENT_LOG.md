@@ -63,3 +63,38 @@ Agents append one entry per session. Humans read this to track and explain the w
 - **Checks run (result of ./scripts/check.sh):** Passed (`57 passed`, `91.32%` >= `90%` coverage; `ruff` clean; `bandit` 0 medium/high; `pip-audit` 0 vulnerabilities; `manage.py check` 0 issues in dev & staging; `makemigrations --check` clean; `eslint`, `prettier`, `vitest` 4 passed, `tsc -b && vite build`, `npm audit --audit-level=high` clean; non-zero lint failure & missing-tool failure verified).
 - **Open questions / risks:** GitHub push is left for the human per repo workflow; non-blocking observations (e.g., 21-byte test `SECRET_KEY` JWT warning, `i18next` moderate advisory, unused `venv` inside fresh staging env check) documented in PR/handoff report.
 - **Next step:** Push `fix/seg0-baseline`, merge PR to `main`, drop `local config edits` stash if present, and begin Segment 1 from freshly pulled `main`.
+
+## 2026-12-22 · agent · fix/seg2-ledger-fee-integrity
+- **Issue:** Segment 2 — Money integrity: book fees when collected, add `ledger.reconcile()` & `ledger_reconcile`, and fix pre-existing `member_holdback_balance()` guarantor-cover bug
+- **What changed (files):**
+  - `backend/services/deadlines.py`: removed charge-time `FEE` ledger write (kept `ob.fee_applied`, notice, audit event, idempotency).
+  - `backend/services/payments.py`: in `_confirm_obligation_payment()`, book `FEE` only for `fee_collected = max(0.00, payment.amount - obligation.amount)` with idempotency key `f"fee:{obligation.id}"`; record `fee_collected` in `payment.confirmed` audit event.
+  - `backend/services/ledger.py`: fixed `member_holdback_balance()` to exclude positive guarantor `COVER` rows (`HOLDBACK`, `RELEASE`, `COVER` with `amount < 0`); added `ReconciliationResult` & `reconcile(group)` (with `uncollected_guarantor_cover` and documented limitation); added `fees_outstanding` to `group_ledger_summary()`. Fixed `AuditEvent` filter to `group_id=group.id`.
+  - `backend/apps/money/management/commands/ledger_reconcile.py` (+ `__init__.py` files): read-only reconciliation command exiting non-zero on drift.
+  - `backend/tests/test_deadlines_api.py`, `backend/tests/test_ledger_fee_integrity.py`: updated deadline test assertions and added Step 0, collection/idempotency, cash-before-fee, holdback/guarantor/payout-claim, full lifecycle, holdback-cover regression (a/b/c), and CLI tests.
+  - `docs/DECISIONS.md`, `backend/README.md`, `docs/AGENT_LOG.md`: logged decisions, two PROPOSED human-decision rows (collected-fee destination + P0 guarantor-cover collection & stranded early premium), and ops note for `ledger_reconcile` / dev DB recreation.
+- **Checks run:**
+  - `ruff check .` (passed), `manage.py check` (0 issues), `manage.py makemigrations --check --dry-run` (no changes detected), `bandit -q -r apps services config -ll` (0 findings), `pip-audit -r backend/requirements.txt` (`No known vulnerabilities found`).
+  - SQLite `pytest -q --cov --cov-config=.coveragerc`: `68 passed, 4 warnings`, `91.41%` coverage (`>= 90.0%`).
+  - `manage.py ledger_reconcile` on recreated `backend/db.sqlite3` (`migrate` + `createcachetable` + `seed_demo`): `[OK] drift=0.00 uncollected_guarantor_cover=0.00`.
+  - `gitleaks detect --no-banner --redact --log-opts="main..HEAD"`: 0 leaks found (21 pre-existing findings on older `main` commits).
+  - Frontend: `eslint` clean, `prettier` clean, `vite build` clean, `npm audit --audit-level=high` exit 0 (1 moderate `i18next` advisory); `vitest` failed locally under Node runtime lacking `--localstorage-file` (pre-existing, `frontend/` untouched).
+  - PostgreSQL 16 verification: **PENDING** (Segment 1 Postgres CI/test setup is not yet on `main`; local machine has `/usr/lib/postgresql/17` installed).
+- **Open questions / risks:**
+  - Human decision needed on collected-fee destination (Options A–D in `docs/DECISIONS.md`; Option A recommended).
+  - P0 next segment: guarantor cover is booked as cash without collection (`uncollected_guarantor_cover`); stranded early-premium pool (`60.00` in 3-member test) when the only late-tier member defaults.
+  - Cash-before-fee case leaves `ob.fee_applied = 50.00` on a `PAID` obligation with `fee_collected = 0.00` (needs human decision if waiver rule wanted).
+  - `AuditEvent` is used for `holdback.released` and `bonus.distributed` totals in `reconcile()` because no relational tables exist for them yet.
+- **Next step:** Human pushes `fix/seg2-ledger-fee-integrity`, opens PR to `main`, verifies PostgreSQL CI once Segment 1 is merged, and decides on fee destination & P0 guarantor receivable flow.
+
+## 2026-12-29 · Antigravity · feat/abeba-master-refinement
+- **Issue:** Master implementation refinement (branched off `fix/seg2-ledger-fee-integrity`)
+- **What changed (files):**
+  - Data protection & assets: `.gitignore`, `.clineignore`, `.kilocodeignore` (ignore `/data/`, `/Data/`), `frontend/public/assets/{adey-abeba,mesob,equb-gathering,community-market}.jpg` (watermarked `pic_3.jpg` excluded), `backend/apps/core/management/commands/import_private_data.py` (`--dry-run` / `--commit-local`, production-blocked, idempotent, PII-free).
+  - Backend models & migrations: `accounts/0003` (`User.Role` expanded for ops separation, `IdentityVerification`, `FaydaAuthState`), `groups/0004` (`GroupMessage`, `MessageReport`), `money/0005` (`Payment` normalized states/provider refs, `ProviderEvent`, `AnnualCommission`), `audit/0004` (`IncidentCase`, `EvidenceExport`, `ComplianceItem`).
+  - Backend services & APIs: `services/{commission,providers,fayda,assistant,messages,ops}.py`, `services/groups.py` (`verify_lottery_draw`), `apps/{accounts,groups,money,core}/{views_extra,urls}.py`, `config/{settings,settings_test}.py` (32+ byte test key fixing JWT warnings), `backend/.env.example`.
+  - Frontend: `lib/storage.ts`, safe `localStorage` in `i18n/index.ts` & `ThemeContext.tsx` (fixes Node `vitest` crash), `types/api.ts`, `App.tsx` (lazy routes), `components/{Layout,GroupMessagesPanel,SystemAdminPanels}.tsx`, `pages/{LandingPage,RulesAndRegulationsPage,AssistantPage,DashboardPage,ProfilePage,GroupWorkspacePage,AdminConsolePage}.tsx`.
+  - Tests & docs: `backend/tests/test_master_features.py`, `docs/{POST_QUANTUM_READINESS,COMPLIANCE_REGISTER,DECISIONS,AGENT_LOG}.md`.
+- **Checks run:** See final report below for exact `./scripts/check.sh` output (ruff, django check, migrations, pytest + coverage, bandit, pip-audit, eslint, prettier, vitest, tsc + vite build, npm audit; gitleaks has 21 pre-existing leaks on older `main` commits).
+- **Open questions / risks:** Real credentials & approvals still needed for Telebirr, CBE Birr (or SantimPay), eBirr, Fayda eSignet, and Addis AI; PostgreSQL trigger verification pending live Postgres; image asset licensing tracked in `docs/COMPLIANCE_REGISTER.md`; legal review needed on regulatory role, PDPA 1321/2024, and 2% annual commission activation.
+- **Next step:** Human reviews/merges `fix/seg2-ledger-fee-integrity` and `feat/abeba-master-refinement`, runs live Postgres tests, and supplies sandbox keys when ready.

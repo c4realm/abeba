@@ -3,6 +3,13 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  AdminCommissionsPanel,
+  AdminCompliancePanel,
+  AdminIncidentsPanel,
+  AdminMessageReportsPanel,
+  AdminOverviewPanel,
+} from "../components/SystemAdminPanels";
+import {
   Button,
   ErrorBanner,
   LoadingState,
@@ -22,13 +29,25 @@ import type {
   UserProfile,
 } from "../types/api";
 
-type AdminTab = "disputes" | "groups" | "users" | "security" | "audit" | "students";
+type AdminTab =
+  | "overview"
+  | "disputes"
+  | "groups"
+  | "users"
+  | "security"
+  | "audit"
+  | "students"
+  | "commissions"
+  | "incidents"
+  | "compliance"
+  | "reports"
+  | "contacts";
 
 export function AdminConsolePage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = useState<AdminTab>("disputes");
+  const [tab, setTab] = useState<AdminTab>("overview");
   const [reasonInput, setReasonInput] = useState("");
   const [expectedHead, setExpectedHead] = useState("");
   const [studentForm, setStudentForm] = useState({
@@ -74,6 +93,22 @@ export function AdminConsolePage() {
       return apiRequest<AuditVerifyResponse>(`/api/v1/admin/audit/verify/${q}`);
     },
     enabled: tab === "audit",
+  });
+  const contactsQuery = useQuery({
+    queryKey: ["admin", "contacts"],
+    queryFn: () =>
+      apiRequest<{
+        results: Array<{
+          id: string;
+          name: string;
+          phone: string;
+          email: string;
+          category: string;
+          message: string;
+          created_at: string;
+        }>;
+      }>("/api/v1/admin/contacts/"),
+    enabled: tab === "contacts",
   });
 
   const adminAction = useMutation({
@@ -125,9 +160,15 @@ export function AdminConsolePage() {
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--line)] pb-2">
         {(
           [
+            ["overview", "Overview"],
             ["disputes", t("admin.tabs.disputes")],
             ["groups", t("admin.tabs.groups")],
             ["users", t("admin.tabs.users")],
+            ["commissions", "Commissions"],
+            ["incidents", "Incidents"],
+            ["compliance", "Compliance"],
+            ["reports", "Reports"],
+            ["contacts", "Contacts"],
             ["security", t("admin.tabs.security")],
             ["audit", t("admin.tabs.audit")],
             ["students", t("admin.tabs.students")],
@@ -433,6 +474,40 @@ export function AdminConsolePage() {
             ))}
           </div>
         </div>
+      )}
+
+      {tab === "overview" && <AdminOverviewPanel />}
+      {tab === "commissions" && <AdminCommissionsPanel />}
+      {tab === "incidents" && <AdminIncidentsPanel />}
+      {tab === "compliance" && <AdminCompliancePanel />}
+      {tab === "reports" && <AdminMessageReportsPanel />}
+      {tab === "contacts" && (
+        <section className="patch-card space-y-3 p-5">
+          <h3 className="font-display text-lg font-semibold">
+            Contact &amp; Complaint Submissions
+          </h3>
+          {contactsQuery.isLoading ? (
+            <LoadingState />
+          ) : (contactsQuery.data?.results.length ?? 0) === 0 ? (
+            <p className="text-sm text-[var(--muted)]">No contact messages yet.</p>
+          ) : (
+            contactsQuery.data?.results.map((c) => (
+              <article
+                key={c.id}
+                className="space-y-1.5 rounded-lg border border-[var(--line)] p-3.5 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">{c.name}</span>
+                  <StatusBadge value="due" label={c.category} />
+                </div>
+                <p className="text-[var(--ink)]">{c.message}</p>
+                <div className="text-xs text-[var(--muted)]">
+                  {[c.phone, c.email, formatDateTime(c.created_at)].filter(Boolean).join(" · ")}
+                </div>
+              </article>
+            ))
+          )}
+        </section>
       )}
     </div>
   );

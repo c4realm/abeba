@@ -5,6 +5,7 @@
   html {
     scroll-padding-top: env(safe-area-inset-top, 0px);
     color-scheme: light;
+    font-size: 16px;
   }
 
   html[data-theme="dark"] {
@@ -22,6 +23,8 @@
     background-color: var(--bg);
     color: var(--ink);
     font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
   }
@@ -31,7 +34,7 @@
   h3,
   .font-display {
     font-family: var(--font-head);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
 
   :focus-visible {
@@ -44,9 +47,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Signature Woven Circle mesob band from docs/prototypes/ring-and-pot.html */
+/* Signature Woven Circle mesob band */
 .weave-band-textured {
-  height: 12px;
+  height: 10px;
   border-radius: 3px;
   background: repeating-linear-gradient(
     90deg,
@@ -62,25 +65,105 @@
 .patch-card {
   background-color: var(--card);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(31, 26, 31, 0.04);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(31, 26, 31, 0.05);
 }
 
 .patch-top-ochre {
-  border-top: 6px solid var(--ochre);
+  border-top: 5px solid var(--ochre);
 }
 .patch-top-indigo {
-  border-top: 6px solid var(--indigo);
+  border-top: 5px solid var(--indigo);
 }
 .patch-top-emerald {
-  border-top: 6px solid var(--emerald);
+  border-top: 5px solid var(--emerald);
 }
 .patch-top-crimson {
-  border-top: 6px solid var(--crimson);
+  border-top: 5px solid var(--crimson);
 }
 .patch-top-terracotta {
-  border-top: 6px solid var(--terracotta);
+  border-top: 5px solid var(--terracotta);
 }
 .patch-top-lilac {
-  border-top: 6px solid var(--lilac);
+  border-top: 5px solid var(--lilac);
+}
+
+/* Phone bottom-bar safe clearance */
+.bottom-nav-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+}
+
+.main-bottom-pad {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .main-bottom-pad {
+    padding-bottom: 3rem;
+  }
+}
+
+/* Gentle Ken Burns motion for the Landing cultural photo slideshow */
+@keyframes abeba-kenburns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.09) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.hero-slide-active {
+  animation: abeba-kenburns 9s ease-out forwards;
+}
+
+@keyframes abeba-mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(181, 25, 43, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(181, 25, 43, 0);
+  }
+}
+
+.mic-recording {
+  animation: abeba-mic-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide-active,
+  .mic-recording,
+  .abeba-petal {
+    animation: none !important;
+  }
+}
+
+/* Slow, gentle Adey Abeba flower snowfall triggered by clicking the Abeba logo */
+@keyframes abeba-petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(var(--sway, 28px), 48vh, 0) rotate(140deg);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(calc(var(--sway, 28px) * -0.7), 108vh, 0) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+.abeba-petal {
+  position: fixed;
+  top: -36px;
+  pointer-events: none;
+  z-index: 60;
+  animation-name: abeba-petal-fall;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: forwards;
 }
